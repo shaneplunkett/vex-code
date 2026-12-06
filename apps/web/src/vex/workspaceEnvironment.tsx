@@ -116,9 +116,7 @@ export function useWorkspaceEnvironmentBannerItem(input: {
       status._tag === "failed"
         ? status.detail
         : status._tag === "blocked"
-          ? gt("Turns start without {envrcPath} until you allow it.", {
-              envrcPath: status.envrcPath,
-            })
+          ? gt`Turns start without ${{ envrcPath: status.envrcPath }} until you allow it.`
           : status.envrcPath,
     ...(status._tag === "blocked"
       ? {
@@ -145,21 +143,15 @@ function WorkspaceEnvironmentRow(props: {
   if (status === null || status._tag === "inactive") return null;
   const description =
     status._tag === "ready"
-      ? gt("Agents, terminals and scripts load {envrcPath}.", { envrcPath: status.envrcPath })
+      ? gt`Agents, terminals and scripts load ${{ envrcPath: status.envrcPath }}.`
       : status._tag === "failed"
         ? status.detail
         : status._tag === "blocked"
-          ? gt("{envrcPath} is blocked, so turns start without it.", {
-              envrcPath: status.envrcPath,
-            })
-          : gt("{envrcPath} needs direnv on the server's PATH.", { envrcPath: status.envrcPath });
+          ? gt`${{ envrcPath: status.envrcPath }} is blocked, so turns start without it.`
+          : gt`${{ envrcPath: status.envrcPath }} needs direnv on the server's PATH.`;
   return (
     <SettingsSection
-      title={
-        props.label === null
-          ? gt("Environment")
-          : gt("Environment on {label}", { label: props.label })
-      }
+      title={props.label === null ? gt`Environment` : gt`Environment on ${{ label: props.label }}`}
     >
       <SettingsRow
         title=".envrc"
