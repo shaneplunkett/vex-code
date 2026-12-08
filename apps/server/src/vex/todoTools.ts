@@ -33,6 +33,10 @@ const SUMMARY_FIELDS = [
 ] as const;
 const TodoSummary = Schema.Struct(Struct.pick(Todo.fields, SUMMARY_FIELDS));
 const summary = (todo: Todo) => Struct.pick(todo, SUMMARY_FIELDS);
+/** The board's drag order is the person's to set; agents add and move without it. */
+const TodoFull = Schema.Struct(Struct.omit(Todo.fields, ["rank"]));
+const full = (todo: Todo) => Struct.omit(todo, ["rank"]);
+const TodoToolSaveInput = Schema.Struct(Struct.omit(TodoSaveInput.fields, ["rank"]));
 
 const TodoListTool = Tool.make("todo_list", {
   ...shared,
@@ -52,9 +56,9 @@ const TodoListTool = Tool.make("todo_list", {
 const TodoGetTool = Tool.make("todo_get", {
   ...shared,
   description:
-    "Read one of the user's todos in full: notes, links, its activity (moves and comments) and its subtasks.",
+    "Read one of the user's todos in full: notes, links, its activity and its subtasks. An activity entry is a move (`to`), a comment, or with neither, the todo being added.",
   parameters: Schema.Struct({ id: TodoId }),
-  success: Schema.Struct({ todo: Todo, subtasks: Schema.Array(TodoSummary) }),
+  success: Schema.Struct({ todo: TodoFull, subtasks: Schema.Array(TodoSummary) }),
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
@@ -63,7 +67,7 @@ const TodoSaveTool = Tool.make("todo_save", {
   ...shared,
   description:
     "Add or change one of the user's todos. Without `id` it adds one: give `title`. Without `state`, a new todo lands in `inbox` and a subtask beside its parent. With `id` it changes only the fields you give; `links` replaces the whole list, and a link is a reference the user can open. `due` is `YYYY-MM-DD`. To break a big todo down, add todos with `parentId` set to it: each subtask is one small, concrete action with its own state, notes and due date, and subtasks go one level deep. `comment` adds a dated comment: use it to record what changed or what you found, and keep `notes` for the standing description. Use this when the user asks to note, add, move or finish a todo. To run an agent later, use `schedule_task` instead.",
-  parameters: TodoSaveInput,
+  parameters: TodoToolSaveInput,
   success: TodoSummary,
 }).annotate(Tool.Destructive, false);
 
@@ -97,7 +101,7 @@ export const layer = McpToolAccess.toLayer(TodoToolkit, {
     Effect.gen(function* () {
       const todos = yield* Todos.Todos;
       const { todo, subtasks } = yield* todos.get(id).pipe(Effect.mapError(failure));
-      return { todo, subtasks: subtasks.map(summary) };
+      return { todo: full(todo), subtasks: subtasks.map(summary) };
     }),
   ),
   todo_save: McpToolAccess.writes(

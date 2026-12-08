@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, Todo, TodoSaveInput, TodoSpace } from "@t3tools/contracts";
+import type { EnvironmentId, Todo } from "@t3tools/contracts";
 import { getRouteApi } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { XIcon } from "lucide-react";
@@ -7,7 +7,6 @@ import { useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
 import {
@@ -19,21 +18,30 @@ import {
 } from "~/components/ui/select";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { isElectron } from "~/env";
+import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useEnvironmentQuery } from "~/state/query";
-import { useAtomCommand } from "~/state/use-atom-command";
 
-import { QuickAdd, TodoDetail, TodoNumber } from "./TodoBits";
+import { CountBadge, QuickAdd, SpaceFilterToggle, TodoNumber } from "./TodoBits";
+import { TodoDetail } from "./TodoDetail";
 import { TodosBoard } from "./TodosBoard";
 import { TodosInbox, TodosLater } from "./TodosList";
+import { useTodoActions } from "./todoActions";
+import { handleTodoKeys } from "./todoKeys";
+import { TodoKeysSheet } from "./TodoKeysSheet";
+import { focusTodo, TodoAnnouncer, useTodoNudge } from "./todoNudge";
+import { offerUndo, TodoUndoBar } from "./todoUndo";
 import { useTodosEnvironment } from "./todoEnvironment";
-import { cardsIn, saveTodo, todosLive } from "./todoState";
+import { filterSpace, useTodoSpaceFilter, type SpaceFilter } from "./todoSpace";
+import { cardsIn, saveTodo, todayLabel, todosLive, type TodoOpenOptions } from "./todoState";
+
+/** Somewhere with nothing to press: not a card, a control, a field or a menu. */
+const closeOnClick = (target: EventTarget) =>
+  target instanceof Element &&
+  target.closest("button, a, input, textarea, [role], li, [data-todo-add]") === null;
 
 export const TODO_VIEWS = ["board", "inbox", "later"] as const;
 export type TodoView = (typeof TODO_VIEWS)[number];
-
-const SPACES = ["all", "personal", "work"] as const;
-type SpaceFilter = TodoSpace | "all";
 
 const routeApi = getRouteApi("/_chat/todos");
 
@@ -53,106 +61,209 @@ function TodosContent({
   const navigate = routeApi.useNavigate();
   const query = useEnvironmentQuery(todosLive({ environmentId, input: {} }));
   const canEdit = useAtomValue(saveTodo.permissionAtom(environmentId));
-  const save = useAtomCommand(saveTodo);
-  const [openId, setOpenId] = useState<Todo["id"] | null>(null);
+  const [opened, setOpened] = useState<{
+    readonly id: Todo["id"];
+    readonly askWhy: boolean;
+  } | null>(null);
+  const actions = useTodoActions(environmentId, query.data?.todos ?? []);
+  const todos = actions.view(filterSpace(query.data?.todos ?? [], space));
+  const nudge = useTodoNudge(todos, actions);
+  const [keysOpen, setKeysOpen] = useState(false);
 
   if (query.data === null) {
     return <Message>{query.error ?? <T>Loading your todos…</T>}</Message>;
   }
 
-  const todos = query.data.todos.filter((todo) => space === "all" || todo.space === space);
-  const open = todos.find((todo) => todo.id === openId) ?? null;
-  const onSave = (input: TodoSaveInput) => void save({ environmentId, input });
+  const open = todos.find((todo) => todo.id === opened?.id) ?? null;
+  const onOpen = (id: Todo["id"], options?: TodoOpenOptions) =>
+    setOpened({ id, askWhy: options?.askWhy ?? false });
+  const close = () => {
+    setOpened(null);
+    if (open) focusTodo(open.id);
+  };
+  const landing = space === "all" ? "personal" : space;
   const count = (state: Todo["state"]) => cardsIn(todos, state).length;
   const props = {
     todos,
     showSpace: space === "all",
     canEdit,
     openId: open?.id ?? null,
-    onOpen: setOpenId,
-    onSave,
+    onOpen,
+    actions,
+    nudge,
+    landing,
   };
   const inboxCount = count("inbox");
   const laterCount = count("later");
+  const addPlaceholder = view === "later" ? gt`Add to Later…` : gt`Add to Inbox…`;
+  const addPlace = view === "later" ? gt`Later` : gt`Inbox`;
+  const addLabel = view === "later" ? gt`Add to Later` : gt`Add to Inbox`;
+  const viewName = {
+    board: gt({ context: "todo list view" })`Board`,
+    inbox: gt({ context: "todo list column" })`Inbox`,
+    later: gt({ context: "todo list column" })`Later`,
+  }[view];
+  /** Away from Inbox, the bar says where the new todo went, with a way to go and see it. */
+  const add = (title: string, landsIn: Todo["space"]) => {
+    if (view === "later") {
+      actions.save({ title, state: "later", space: landsIn });
+      return;
+    }
+    actions.save({ title, space: landsIn });
+    if (view === "inbox") return;
+    offerUndo({
+      label: gt`Added to Inbox`,
+      title,
+      action: gt({ context: "button: go to the Inbox to see a todo just added" })`Show`,
+      onAction: () => {
+        setOpened(null);
+        void navigate({ search: { view: "inbox" }, replace: true });
+      },
+    });
+  };
+  const today = todayLabel();
+  const shortToday = todayLabel(true);
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="scrollbar-gutter-both min-w-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-4 pt-5 pb-10">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 sm:px-6">
-            <ToggleGroup
-              aria-label={gt`View`}
-              value={[view]}
-              onValueChange={(next) => {
-                const value = TODO_VIEWS.find((candidate) => candidate === next[0]);
-                if (!value) return;
-                setOpenId(null);
-                void navigate({ search: { view: value }, replace: true });
-              }}
-            >
-              <Toggle value="inbox">
-                <T context="todo list column">Inbox</T>
-                {inboxCount > 0 ? (
-                  <Badge variant="info" size="sm">
-                    {inboxCount}
-                  </Badge>
-                ) : null}
-              </Toggle>
-              <Toggle value="board">
-                <T context="todo list view">Board</T>
-              </Toggle>
-              <Toggle value="later">
-                <T context="todo list column">Later</T>
-                {laterCount > 0 ? (
-                  <span className="text-xs text-muted-foreground tabular-nums">{laterCount}</span>
-                ) : null}
-              </Toggle>
-            </ToggleGroup>
+    <div
+      className="relative flex min-h-0 flex-1"
+      onKeyDown={(event) =>
+        handleTodoKeys(event, {
+          todos,
+          actions,
+          inbox: view === "inbox",
+          onOpen,
+          onClose: open ? close : null,
+          onHelp: () => setKeysOpen(true),
+          nudge,
+        })
+      }
+    >
+      {/* A click on the page's empty space puts details away, as Escape does. */}
+      <div
+        className="scrollbar-gutter-both min-w-0 flex-1 overflow-y-auto"
+        onClick={(event) => {
+          if (open && closeOnClick(event.target)) close();
+        }}
+      >
+        <div
+          className={cn(
+            "flex min-h-full flex-col gap-5 pt-5 max-sm:gap-3 max-sm:pt-3",
+            // The board's lanes run down to the window's foot.
+            view === "board" ? "pb-1" : "pb-10",
+          )}
+        >
+          <div className="flex w-full flex-col gap-3 px-3 sm:px-6">
+            <div className="flex items-center gap-3">
+              <h2 className="sr-only">{viewName}</h2>
+              <ToggleGroup
+                aria-label={gt`View`}
+                size="sm"
+                value={[view]}
+                onValueChange={(next) => {
+                  const value = TODO_VIEWS.find((candidate) => candidate === next[0]);
+                  if (!value) return;
+                  setOpened(null);
+                  void navigate({ search: { view: value }, replace: true });
+                }}
+              >
+                <Toggle value="inbox">
+                  <T context="todo list column">Inbox</T>
+                  {inboxCount > 0 ? <CountBadge count={inboxCount} /> : null}
+                </Toggle>
+                <Toggle value="board">
+                  <T context="todo list view">Board</T>
+                </Toggle>
+                <Toggle value="later">
+                  <T context="todo list column">Later</T>
+                  {laterCount > 0 ? <CountBadge count={laterCount} /> : null}
+                </Toggle>
+              </ToggleGroup>
+              {view === "board" ? (
+                // The empty first item lets a date that won't fit wrap out of sight, never cut.
+                <p className="flex h-5 min-w-0 flex-wrap overflow-hidden text-sm whitespace-nowrap text-muted-foreground">
+                  <span aria-hidden className="h-5" />
+                  <span className="max-sm:hidden">{today}</span>
+                  <span className="sm:hidden">{shortToday}</span>
+                </p>
+              ) : null}
+              <TodoKeysSheet open={keysOpen} onOpenChange={setKeysOpen} />
+            </div>
+            {view === "board" ? (
+              <QuickAdd
+                size="lg"
+                className="w-full max-sm:hidden"
+                placeholder={addPlaceholder}
+                place={addPlace}
+                label={addLabel}
+                space={space}
+                disabled={!canEdit}
+                onAdd={add}
+              />
+            ) : (
+              <QuickAdd
+                size="lg"
+                className="w-full max-w-3xl max-sm:hidden"
+                placeholder={addPlaceholder}
+                place={addPlace}
+                label={addLabel}
+                space={space}
+                disabled={!canEdit}
+                onAdd={add}
+              />
+            )}
             <QuickAdd
-              size="lg"
-              className="max-w-md min-w-56 flex-1"
-              placeholder={gt`Add a todo…`}
-              label={gt`Add to Inbox`}
+              className="w-full sm:hidden"
+              placeholder={addPlaceholder}
+              place={addPlace}
+              label={addLabel}
+              space={space}
               disabled={!canEdit}
-              onAdd={(title) => onSave({ title, space: space === "all" ? "personal" : space })}
+              onAdd={add}
             />
           </div>
-          {view === "board" ? <TodosBoard {...props} /> : null}
+          {view === "board" ? <TodosBoard {...props} landing={landing} /> : null}
           {view === "inbox" ? <TodosInbox {...props} /> : null}
           {view === "later" ? <TodosLater {...props} /> : null}
         </div>
+        <TodoAnnouncer />
+        <TodoUndoBar className="absolute inset-x-0 bottom-6 flex justify-center px-4" />
       </div>
 
       {open ? (
-        <aside
-          aria-label={gt`Todo details`}
-          className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-background lg:static lg:z-auto lg:w-[26rem] lg:shrink-0 lg:border-l"
-        >
-          <div className="flex items-center justify-between px-5 pt-4">
-            <span className="flex items-baseline gap-1.5 text-xs font-medium text-muted-foreground">
-              <T>Todo</T>
-              <TodoNumber todo={open} />
-            </span>
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`Close`}
-              onClick={() => setOpenId(null)}
-            >
-              <XIcon />
-            </Button>
-          </div>
-          <div className="px-5 pt-3 pb-10">
-            <TodoDetail
-              key={open.id}
-              todo={open}
-              todos={todos}
-              canEdit={canEdit}
-              onOpen={setOpenId}
-              onSave={onSave}
-            />
-          </div>
-        </aside>
+        <>
+          {/* On the true-black canvas a box shadow cannot show, so a shade falls left from the drawer instead. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 end-104 z-40 hidden w-12 bg-linear-to-l from-background/90 to-transparent dark:lg:block"
+          />
+          <aside
+            aria-label={gt`Todo details`}
+            // A drawer over the board's right end, so opening it never squeezes or folds a lane.
+            className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-background lg:absolute lg:start-auto lg:w-104 lg:border-l lg:border-foreground/15 lg:shadow-2xl dark:bg-card dark:bg-linear-to-r dark:from-accent dark:to-accent dark:lg:border-foreground/20"
+          >
+            <div className="flex h-11 shrink-0 items-center justify-between px-5">
+              {/* The number sits at the end, where the side panel's details show it too. */}
+              <span className="ms-auto flex items-center gap-2">
+                <TodoNumber todo={open} />
+                <Button size="icon-xs" variant="ghost-muted" aria-label={gt`Close`} onClick={close}>
+                  <XIcon />
+                </Button>
+              </span>
+            </div>
+            <div className="px-5 pb-10">
+              <TodoDetail
+                key={open.id}
+                todo={open}
+                todos={todos}
+                canEdit={canEdit}
+                actions={actions}
+                onOpen={onOpen}
+                askWhy={opened?.askWhy ?? false}
+              />
+            </div>
+          </aside>
+        </>
       ) : null}
     </div>
   );
@@ -162,7 +273,7 @@ function TodosContent({
 export function TodosPage() {
   const gt = useGT();
   const { environmentId, environments, pick } = useTodosEnvironment();
-  const [space, setSpace] = useState<SpaceFilter>("all");
+  const [space, setSpace] = useTodoSpaceFilter();
 
   return (
     <SidebarInset
@@ -210,24 +321,7 @@ export function TodosPage() {
               </SelectPopup>
             </Select>
           ) : null}
-          <ToggleGroup
-            aria-label={gt`Space`}
-            value={[space]}
-            onValueChange={(next) => {
-              const value = SPACES.find((candidate) => candidate === next[0]);
-              if (value) setSpace(value);
-            }}
-          >
-            <Toggle value="all">
-              <T context="filter: every todo space">All</T>
-            </Toggle>
-            <Toggle value="personal">
-              <T>Personal</T>
-            </Toggle>
-            <Toggle value="work">
-              <T>Work</T>
-            </Toggle>
-          </ToggleGroup>
+          <SpaceFilterToggle value={space} onChange={setSpace} />
         </WorkspacePageHeader>
 
         <div className="flex min-h-0 flex-1 flex-col border-t">

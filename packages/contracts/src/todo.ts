@@ -49,12 +49,15 @@ export const Todo = Schema.Struct({
   space: TodoSpace,
   notes: Schema.String,
   due: Schema.NullOr(TodoDueDate),
+  /** Why it is in `waiting`: who or what it is stuck on and what for. Free text, not only a person. */
   waitingOn: Schema.NullOr(TrimmedNonEmptyString),
   /** The one todo being worked on now; only a todo in `today` can be. */
   doing: Schema.Boolean,
   /** Set on a subtask. Subtasks go one level deep: a todo with a parent has no subtasks itself. */
   parentId: Schema.NullOr(TodoId),
   links: Schema.Array(TodoLink),
+  /** The person's own order: lower comes first within a place, and among a todo's subtasks. */
+  rank: Schema.Finite,
   addedBy: TodoActor,
   activity: Schema.Array(TodoActivity),
   createdAt: IsoDateTime,
@@ -75,16 +78,26 @@ export const TodoSaveInput = Schema.Struct({
   id: Schema.optionalKey(TodoId),
   title: Schema.optionalKey(TrimmedNonEmptyString),
   state: Schema.optionalKey(
-    TodoState.annotate({ description: "Leave out unless the user says where it goes." }),
+    TodoState.annotate({
+      description:
+        "Leave out unless the user says where it goes. `waiting` is for a todo stuck on someone or something else.",
+    }),
   ),
   space: Schema.optionalKey(TodoSpace),
   notes: Schema.optionalKey(Schema.String),
   due: Schema.optionalKey(Schema.NullOr(TodoDueDate)),
-  waitingOn: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+  waitingOn: Schema.optionalKey(
+    Schema.NullOr(TrimmedNonEmptyString).annotate({
+      description:
+        'Why a todo is in `waiting`: who or what it is stuck on and what for, such as "Priya, to send the signed lease". Only give it with `state: "waiting"`, or for a todo already there.',
+    }),
+  ),
   doing: Schema.optionalKey(Schema.Boolean),
   /** Makes it a subtask of that todo; `null` makes a subtask a todo of its own. */
   parentId: Schema.optionalKey(Schema.NullOr(TodoId)),
   links: Schema.optionalKey(Schema.Array(TodoLink)),
+  /** Where it sits among its neighbours. Left out, a todo that is added or moves goes last. */
+  rank: Schema.optionalKey(Schema.Finite),
   /** Added to the todo's activity with the time and who wrote it; it is never edited after. */
   comment: Schema.optionalKey(TrimmedNonEmptyString),
 });

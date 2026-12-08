@@ -116,6 +116,7 @@ const TodoRow = Schema.Struct({
   doing: Schema.Number,
   parent_id: Todo.fields.parentId,
   links_json: Schema.fromJsonString(Todo.fields.links),
+  sort_rank: Todo.fields.rank,
   added_by: Todo.fields.addedBy,
   activity_json: Schema.fromJsonString(Todo.fields.activity),
   created_at: Todo.fields.createdAt,
@@ -138,6 +139,7 @@ const rowToTodo = (row: typeof TodoRow.Type): Todo => ({
   doing: row.doing === 1,
   parentId: row.parent_id,
   links: row.links_json,
+  rank: row.sort_rank,
   addedBy: row.added_by,
   activity: row.activity_json,
   createdAt: row.created_at,
@@ -153,24 +155,45 @@ const make = Effect.gen(function* () {
 
   // Created on first use, so a broken todo file fails todo calls and not server start.
   const ready = yield* Effect.cached(
-    sql`
-      CREATE TABLE IF NOT EXISTS todos (
-        todo_id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        state TEXT NOT NULL,
-        space TEXT NOT NULL,
-        notes TEXT NOT NULL,
-        due TEXT,
-        waiting_on TEXT,
-        doing INTEGER NOT NULL,
-        parent_id TEXT,
-        links_json TEXT NOT NULL,
-        added_by TEXT NOT NULL,
-        activity_json TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          yield* sql`
+            CREATE TABLE IF NOT EXISTS todos (
+              todo_id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              state TEXT NOT NULL,
+              space TEXT NOT NULL,
+              notes TEXT NOT NULL,
+              due TEXT,
+              waiting_on TEXT,
+              doing INTEGER NOT NULL,
+              parent_id TEXT,
+              links_json TEXT NOT NULL,
+              sort_rank REAL NOT NULL DEFAULT 0,
+              added_by TEXT NOT NULL,
+              activity_json TEXT NOT NULL,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            )
+          `;
+          // A file from an older build gains the newer columns in place, keeping every row.
+          const columns = new Set(
+            (yield* sql<{ readonly name: string }>`PRAGMA table_info(todos)`).map(
+              (column) => column.name,
+            ),
+          );
+          if (!columns.has("parent_id")) {
+            yield* sql`ALTER TABLE todos ADD COLUMN parent_id TEXT`;
+          }
+          if (!columns.has("sort_rank")) {
+            yield* sql`ALTER TABLE todos ADD COLUMN sort_rank REAL NOT NULL DEFAULT 0`;
+            // Ids count up, so the order they were added becomes the starting order.
+            yield* sql`UPDATE todos SET sort_rank = CAST(todo_id AS INTEGER)`;
+          }
+        }),
       )
-    `.pipe(Effect.mapError((cause) => new TodoStoreError({ operation: "open", cause }))),
+      .pipe(Effect.mapError((cause) => new TodoStoreError({ operation: "open", cause }))),
   );
 
   const selectRows = (
@@ -183,15 +206,15 @@ const make = Effect.gen(function* () {
           WHERE state NOT IN ('done', 'letgo') OR updated_at >= ${closedSince}
             -- A finished subtask stays for as long as its parent is open, so the count holds.
             OR parent_id IN (SELECT todo_id FROM todos WHERE state NOT IN ('done', 'letgo'))
-          -- Ids count up, so this is the order they were added. Not updated_at: every edit
-          -- rewrites it, and rows would move under the pointer.
-          ORDER BY CAST(todo_id AS INTEGER) ASC
+          -- The person's own order. Not updated_at: every edit rewrites it, and rows would
+          -- move under the pointer.
+          ORDER BY sort_rank ASC, CAST(todo_id AS INTEGER) ASC
         `
       : "todoId" in where
         ? sql`SELECT * FROM todos WHERE todo_id = ${where.todoId}`
         : sql`
             SELECT * FROM todos WHERE parent_id = ${where.parentId}
-            ORDER BY CAST(todo_id AS INTEGER) ASC
+            ORDER BY sort_rank ASC, CAST(todo_id AS INTEGER) ASC
           `
     ).pipe(
       Effect.flatMap(decodeRows),
@@ -210,6 +233,7 @@ const make = Effect.gen(function* () {
       doing: todo.doing ? 1 : 0,
       parent_id: todo.parentId,
       links_json: todo.links,
+      sort_rank: todo.rank,
       added_by: todo.addedBy,
       activity_json: todo.activity,
       created_at: todo.createdAt,
@@ -218,10 +242,10 @@ const make = Effect.gen(function* () {
     yield* sql`
       INSERT INTO todos (
         todo_id, title, state, space, notes, due, waiting_on, doing,
-        parent_id, links_json, added_by, activity_json, created_at, updated_at
+        parent_id, links_json, sort_rank, added_by, activity_json, created_at, updated_at
       ) VALUES (
         ${row.todo_id}, ${row.title}, ${row.state}, ${row.space}, ${row.notes}, ${row.due},
-        ${row.waiting_on}, ${row.doing}, ${row.parent_id}, ${row.links_json},
+        ${row.waiting_on}, ${row.doing}, ${row.parent_id}, ${row.links_json}, ${row.sort_rank},
         ${row.added_by}, ${row.activity_json}, ${row.created_at}, ${row.updated_at}
       )
       ON CONFLICT (todo_id) DO UPDATE SET
@@ -234,6 +258,7 @@ const make = Effect.gen(function* () {
         doing = excluded.doing,
         parent_id = excluded.parent_id,
         links_json = excluded.links_json,
+        sort_rank = excluded.sort_rank,
         activity_json = excluded.activity_json,
         updated_at = excluded.updated_at
     `;
@@ -268,6 +293,10 @@ const make = Effect.gen(function* () {
   `.pipe(
     Effect.flatMap(decodeNextNumber),
     Effect.map(([row]) => TodoId.make(String(row.next))),
+  );
+  const lastRank = sql`SELECT COALESCE(MAX(sort_rank), 0) + 1 AS next FROM todos`.pipe(
+    Effect.flatMap(decodeNextNumber),
+    Effect.map(([row]) => row.next),
   );
 
   const subscribe: Todos["Service"]["subscribe"] = () =>
@@ -338,6 +367,9 @@ const make = Effect.gen(function* () {
             doing: state === "today" && (input.doing ?? existing?.doing ?? false),
             parentId,
             links: input.links ?? existing?.links ?? [],
+            // Added or moved without a place given, it goes last, after everything already there.
+            rank:
+              input.rank ?? (existing !== undefined && !moved ? existing.rank : yield* lastRank),
             addedBy: existing?.addedBy ?? by,
             activity: trimActivity([
               ...(existing?.activity ?? [{ at: now, by }]),
