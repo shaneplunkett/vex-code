@@ -61,6 +61,11 @@
               pkgs.pkg-config
               pkgs.gnumake
               pkgs.stdenv.cc
+              # native/resource-monitor: dev builds it on first start, and
+              # upstream's CI runs cargo fmt and test on it.
+              pkgs.cargo
+              pkgs.rustc
+              pkgs.rustfmt
               pkgs.nixfmt
               pkgs.statix
               pkgs.deadnix

@@ -43,6 +43,21 @@ mobile source upstream-owned and maintain server compatibility with it.
   dropped-Vex-seam guard applies to live customisations, not intentionally retired ones.
 - Tickets carry the Linear label `repo:vex-code`, in the Engineering team.
 
+### Dev environment on Shane's machine
+
+NixOS, through the flake's direnv shell. Dev secrets live in the main checkout's gitignored
+`.env`, which worktree setup links in.
+
+- **Showing Shane a dev build:** her Browser panel is already paired through
+  `T3CODE_DEV_AUTH_TOKEN`, on `localhost` and `127.0.0.1`. Hand her the plain page URL. Only a
+  browser that has never paired needs the `pairingUrl` dev prints, and that one stays valid.
+- **Browser tests:** Chromium is Playwright's own download, run through nix-ld. A launch
+  failure means a sync bumped Playwright: run the install from `Setup Worktree` in `t3.json`,
+  then rerun the tests.
+- **Evals:** the Anthropic key stays in Shane's vault. Pass it per run, from `evals/`:
+  `ANTHROPIC_API_KEY="$(rbw get t3-evals-anthropic-key)" pnpm mcp-tool-use ...`. When
+  `rbw unlocked` fails, ask her to unlock it.
+
 ## What makes T3 Code special?
 
 We have over 500,000 users who love T3 Code. It's important we maintain the things they love as we continue to iterate on the product. Here's a brief list of the things we can never compromise on.
