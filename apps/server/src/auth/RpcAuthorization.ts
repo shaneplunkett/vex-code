@@ -201,6 +201,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.workspaceEnvironmentStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.workspaceEnvironmentAllow]: AuthOrchestrationOperateScope,
   [WS_METHODS.workspaceEnvironmentRevoke]: AuthOrchestrationOperateScope,
+  [WS_METHODS.todosSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.todosSave]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsEnsureScratch]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsCreateNew]: AuthOrchestrationOperateScope,
   [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,

@@ -126,6 +126,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { TODOS_TAB_TITLE, TodosTabIcon, todosAddActions } from "~/vex/todos/todosPanelTab";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -178,6 +179,8 @@ export interface RightPanelTabsProps {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Absent where the panel belongs to no thread. */
+  onAddTodos?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -362,6 +365,8 @@ function RightPanelEmptyState(props: {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Absent where the panel belongs to no thread. */
+  onAddTodos?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -448,6 +453,7 @@ function RightPanelEmptyState(props: {
           },
         ]
       : []),
+    ...todosAddActions(props.onAddTodos),
   ] as const;
 
   type SurfaceAction = (typeof actions)[number];
@@ -637,6 +643,8 @@ function surfaceTitle(
       return `#${surface.number}`;
     case "pull-requests":
       return resolve(msg("Linked items"));
+    case "todos":
+      return resolve(TODOS_TAB_TITLE);
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
@@ -737,6 +745,8 @@ function SurfaceIcon({
       );
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
+    case "todos":
+      return <TodosTabIcon className="size-3 shrink-0" />;
     case "issue":
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
@@ -1349,6 +1359,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...todosAddActions(props.onAddTodos),
   ] as const;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 
@@ -1852,6 +1863,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             onAddSideChat={props.onAddSideChat}
+            onAddTodos={props.onAddTodos}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}

@@ -75,6 +75,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  ListTodoIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -1890,6 +1891,30 @@ function OpenCommandPaletteDialog(props: {
       icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/workflows" });
+      },
+    });
+  }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:todos",
+    searchTerms: ["todos", "todo", "to-do", "tasks", "list", "inbox", "today"],
+    title: gt`Open todos`,
+    icon: <ListTodoIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/todos" });
+    },
+  });
+  if (previewPanelThreadRef !== null) {
+    const threadRef = previewPanelThreadRef;
+    actionItems.push({
+      kind: "action",
+      value: "action:todos-beside-thread",
+      searchTerms: ["todos", "todo", "to-do", "tasks", "panel", "beside", "tab"],
+      title: gt`Show todos beside this thread`,
+      icon: <ListTodoIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "todos");
       },
     });
   }

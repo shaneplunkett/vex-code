@@ -342,6 +342,7 @@ import {
   WorkspaceEnvironmentRequestError,
   WorkspaceEnvironmentStatus,
 } from "./workspaceEnvironment.ts";
+import { TodoListInput, TodoListResult, TodoRequestError, TodoSaveInput, Todo } from "./todo.ts";
 import {
   TerminalAttachInput,
   TerminalObserveInput,
@@ -535,6 +536,10 @@ export const WS_METHODS = {
   workspaceEnvironmentStatus: "workspaceEnvironment.status",
   workspaceEnvironmentAllow: "workspaceEnvironment.allow",
   workspaceEnvironmentRevoke: "workspaceEnvironment.revoke",
+
+  // Todo list methods
+  todosSubscribe: "todos.subscribe",
+  todosSave: "todos.save",
 
   shellOpenInEditor: "shell.openInEditor",
 
@@ -1811,6 +1816,19 @@ const WsWorkspaceEnvironmentRevokeRpc = Rpc.make(WS_METHODS.workspaceEnvironment
   error: Schema.Union([WorkspaceEnvironmentRequestError, EnvironmentAuthorizationError]),
 });
 
+const WsTodosSubscribeRpc = Rpc.make(WS_METHODS.todosSubscribe, {
+  payload: TodoListInput,
+  success: TodoListResult,
+  error: Schema.Union([TodoRequestError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsTodosSaveRpc = Rpc.make(WS_METHODS.todosSave, {
+  payload: TodoSaveInput,
+  success: Todo,
+  error: Schema.Union([TodoRequestError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
   payload: ProjectMutation,
   success: Project,
@@ -2867,6 +2885,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkspaceEnvironmentStatusRpc,
   WsWorkspaceEnvironmentAllowRpc,
   WsWorkspaceEnvironmentRevokeRpc,
+  WsTodosSubscribeRpc,
+  WsTodosSaveRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,
   WsWorkspaceListFoldersRpc,

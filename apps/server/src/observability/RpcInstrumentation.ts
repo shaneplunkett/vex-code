@@ -216,6 +216,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.workspaceEnvironmentStatus]: "workspace",
   [WS_METHODS.workspaceEnvironmentAllow]: "workspace",
   [WS_METHODS.workspaceEnvironmentRevoke]: "workspace",
+  [WS_METHODS.todosSubscribe]: "todos",
+  [WS_METHODS.todosSave]: "todos",
   [WS_METHODS.filesystemBrowse]: "workspace",
   [WS_METHODS.workspaceListFolders]: "workspace",
   [WS_METHODS.workspaceScanFolders]: "workspace",

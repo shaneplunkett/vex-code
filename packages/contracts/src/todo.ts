@@ -1,0 +1,95 @@
+import * as Schema from "effect/Schema";
+
+import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+
+export const TodoId = TrimmedNonEmptyString.pipe(Schema.brand("TodoId"));
+export type TodoId = typeof TodoId.Type;
+
+/** Where a todo sits. `letgo` is dropped on purpose, kept so it can come back. */
+export const TodoState = Schema.Literals([
+  "inbox",
+  "next",
+  "today",
+  "waiting",
+  "later",
+  "done",
+  "letgo",
+]);
+export type TodoState = typeof TodoState.Type;
+
+export const TodoSpace = Schema.Literals(["personal", "work"]);
+export type TodoSpace = typeof TodoSpace.Type;
+
+/** Who made a change: the person in the app, or an agent through a tool. */
+export const TodoActor = Schema.Literals(["user", "agent"]);
+export type TodoActor = typeof TodoActor.Type;
+
+export const TodoLink = Schema.Struct({
+  label: TrimmedNonEmptyString,
+  url: TrimmedNonEmptyString,
+});
+export type TodoLink = typeof TodoLink.Type;
+
+export const TodoActivity = Schema.Struct({
+  at: IsoDateTime,
+  by: TodoActor,
+  /** The state it moved to. An entry with no `to` and no `comment` records it being added. */
+  to: Schema.optionalKey(TodoState),
+  comment: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type TodoActivity = typeof TodoActivity.Type;
+
+/** A calendar day, `YYYY-MM-DD`, with no time or zone. */
+const TodoDueDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
+
+export const Todo = Schema.Struct({
+  id: TodoId,
+  title: TrimmedNonEmptyString,
+  state: TodoState,
+  space: TodoSpace,
+  notes: Schema.String,
+  due: Schema.NullOr(TodoDueDate),
+  waitingOn: Schema.NullOr(TrimmedNonEmptyString),
+  /** The one todo being worked on now; only a todo in `today` can be. */
+  doing: Schema.Boolean,
+  /** Set on a subtask. Subtasks go one level deep: a todo with a parent has no subtasks itself. */
+  parentId: Schema.NullOr(TodoId),
+  links: Schema.Array(TodoLink),
+  addedBy: TodoActor,
+  activity: Schema.Array(TodoActivity),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type Todo = typeof Todo.Type;
+
+export const TodoListInput = Schema.Struct({});
+export type TodoListInput = typeof TodoListInput.Type;
+
+export const TodoListResult = Schema.Struct({
+  todos: Schema.Array(Todo),
+});
+export type TodoListResult = typeof TodoListResult.Type;
+
+/** Without `id` it adds a todo and needs `title`; with one it changes only the fields given. */
+export const TodoSaveInput = Schema.Struct({
+  id: Schema.optionalKey(TodoId),
+  title: Schema.optionalKey(TrimmedNonEmptyString),
+  state: Schema.optionalKey(
+    TodoState.annotate({ description: "Leave out unless the user says where it goes." }),
+  ),
+  space: Schema.optionalKey(TodoSpace),
+  notes: Schema.optionalKey(Schema.String),
+  due: Schema.optionalKey(Schema.NullOr(TodoDueDate)),
+  waitingOn: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+  doing: Schema.optionalKey(Schema.Boolean),
+  /** Makes it a subtask of that todo; `null` makes a subtask a todo of its own. */
+  parentId: Schema.optionalKey(Schema.NullOr(TodoId)),
+  links: Schema.optionalKey(Schema.Array(TodoLink)),
+  /** Added to the todo's activity with the time and who wrote it; it is never edited after. */
+  comment: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type TodoSaveInput = typeof TodoSaveInput.Type;
+
+export class TodoRequestError extends Schema.TaggedError<TodoRequestError>()("TodoRequestError", {
+  message: Schema.String,
+}) {}
