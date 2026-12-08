@@ -10,16 +10,23 @@ import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { QuickAdd, TodoDetail, TodoNumber } from "./TodoBits";
 import { TodosBoard } from "./TodosBoard";
 import { TodosInbox, TodosLater } from "./TodosList";
+import { useTodosEnvironment } from "./todoEnvironment";
 import { cardsIn, saveTodo, todosLive } from "./todoState";
 
 export const TODO_VIEWS = ["board", "inbox", "later"] as const;
@@ -154,7 +161,7 @@ function TodosContent({
 /** One list for the person and their agents: both change it, and both see the other's changes. */
 export function TodosPage() {
   const gt = useGT();
-  const environmentId = usePrimaryEnvironmentId();
+  const { environmentId, environments, pick } = useTodosEnvironment();
   const [space, setSpace] = useState<SpaceFilter>("all");
 
   return (
@@ -172,6 +179,37 @@ export function TodosPage() {
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
           <div className="min-w-0 flex-1" />
+          {environments.length > 1 && environmentId !== null ? (
+            <Select
+              value={environmentId}
+              onValueChange={(next) => {
+                const environment = environments.find(
+                  (candidate) => candidate.environmentId === next,
+                );
+                if (environment) pick(environment.environmentId);
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-auto max-w-56"
+                aria-label={gt({ context: "the T3 Code server whose todos show" })`Todos from`}
+              >
+                <SelectValue>
+                  {
+                    environments.find((environment) => environment.environmentId === environmentId)
+                      ?.label
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                {environments.map((environment) => (
+                  <SelectItem key={environment.environmentId} value={environment.environmentId}>
+                    {environment.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : null}
           <ToggleGroup
             aria-label={gt`Space`}
             value={[space]}
@@ -198,7 +236,7 @@ export function TodosPage() {
               <T>Connect to an environment to see your todos.</T>
             </Message>
           ) : (
-            <TodosContent environmentId={environmentId} space={space} />
+            <TodosContent key={environmentId} environmentId={environmentId} space={space} />
           )}
         </div>
       </div>

@@ -90,7 +90,7 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
-    expects: ["<TodosPanel />"],
+    expects: ["<TodosPanel environmentId={threadRef.environmentId} />"],
     why: "the tab shows the list",
   },
   {

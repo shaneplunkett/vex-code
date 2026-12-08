@@ -6,12 +6,12 @@ import { ArrowLeftIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { QuickAdd, TodayCard, TodoDetail, TodoNumber } from "./TodoBits";
 import { INBOX_MOVES, TodoSection } from "./TodosList";
+import { useTodosEnvironment } from "./todoEnvironment";
 import { cardsIn, saveTodo, todosLive } from "./todoState";
 
 function Message({ children }: { readonly children: React.ReactNode }) {
@@ -23,6 +23,7 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
   const query = useEnvironmentQuery(todosLive({ environmentId, input: {} }));
   const canEdit = useAtomValue(saveTodo.permissionAtom(environmentId));
   const save = useAtomCommand(saveTodo);
+  const { pick } = useTodosEnvironment();
   const [openId, setOpenId] = useState<Todo["id"] | null>(null);
 
   if (query.data === null) {
@@ -94,25 +95,24 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
         moves={INBOX_MOVES}
         newestFirst
       />
-      <Button className="self-start" size="xs" variant="ghost-muted" render={<Link to="/todos" />}>
+      <Button
+        className="self-start"
+        size="xs"
+        variant="ghost-muted"
+        render={<Link to="/todos" />}
+        onClick={() => pick(environmentId)}
+      >
         <T>Open the full board</T>
       </Button>
     </div>
   );
 }
 
-/** The same list as the Todos page, cut down to Today and Inbox so it fits beside a thread. */
-export function TodosPanel() {
-  const environmentId = usePrimaryEnvironmentId();
+/** The thread's own server's list, which is the one its agent changes, cut down to Today and Inbox. */
+export function TodosPanel({ environmentId }: { readonly environmentId: EnvironmentId }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-background">
-      {environmentId === null ? (
-        <Message>
-          <T>Connect to an environment to see your todos.</T>
-        </Message>
-      ) : (
-        <PanelContent environmentId={environmentId} />
-      )}
+      <PanelContent key={environmentId} environmentId={environmentId} />
     </div>
   );
 }
