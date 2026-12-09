@@ -13,6 +13,7 @@ import {
   TODO_MOVED_LABEL,
   type TodoSnapshot,
 } from "./todoState";
+import { useStartTodoThread } from "./todoThread";
 import { offerUndo } from "./todoUndo";
 
 interface Placed {
@@ -32,6 +33,7 @@ export function useTodoActions(environmentId: EnvironmentId, todos: ReadonlyArra
   const [placed, setPlaced] = useState<ReadonlyMap<Todo["id"], Placed>>(new Map());
 
   const save = (input: TodoSaveInput) => run({ environmentId, input });
+  const startThread = useStartTodoThread(environmentId, todos);
 
   const place = (todo: Todo, state: TodoState, rank: number) =>
     setPlaced((current) => {
@@ -100,11 +102,14 @@ export function useTodoActions(environmentId: EnvironmentId, todos: ReadonlyArra
   };
 
   return {
+    environmentId,
     save: (input: TodoSaveInput) => void save(input),
     move: (todo: Todo, state: TodoState, rank?: number) => void move(todo, state, rank),
     reorder: (todo: Todo, rank: number) => void reorder(todo, rank),
     toggleDone: (todo: Todo) => void toggleDone(todo),
     setDoing: (todo: Todo, doing: boolean) => void save({ id: todo.id, doing }),
+    /** Opens a draft about it; nothing is written to the todo. */
+    startThread,
     view,
   };
 }

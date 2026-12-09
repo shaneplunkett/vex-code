@@ -33,10 +33,11 @@ const SUMMARY_FIELDS = [
 ] as const;
 const TodoSummary = Schema.Struct(Struct.pick(Todo.fields, SUMMARY_FIELDS));
 const summary = (todo: Todo) => Struct.pick(todo, SUMMARY_FIELDS);
-/** The board's drag order is the person's to set; agents add and move without it. */
-const TodoFull = Schema.Struct(Struct.omit(Todo.fields, ["rank"]));
-const full = (todo: Todo) => Struct.omit(todo, ["rank"]);
-const TodoToolSaveInput = Schema.Struct(Struct.omit(TodoSaveInput.fields, ["rank"]));
+/** The board's drag order and the linked project are the person's to set; agents leave them be. */
+const PERSON_ONLY = ["rank", "projectId"] as const;
+const TodoFull = Schema.Struct(Struct.omit(Todo.fields, PERSON_ONLY));
+const full = (todo: Todo) => Struct.omit(todo, PERSON_ONLY);
+const TodoToolSaveInput = Schema.Struct(Struct.omit(TodoSaveInput.fields, PERSON_ONLY));
 
 const TodoListTool = Tool.make("todo_list", {
   ...shared,

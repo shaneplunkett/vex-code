@@ -6,6 +6,7 @@ import {
   ListChecksIcon,
   PauseIcon,
   PlayIcon,
+  SquarePenIcon,
   SunIcon,
 } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode } from "react";
@@ -24,6 +25,7 @@ import {
   MOVE_KEYS,
   StateDot,
   TextAction,
+  THREAD_KEY,
   TipWithKey,
   TodoMeta,
   WaitingLine,
@@ -114,6 +116,8 @@ export function ParentHeader({
   );
 }
 
+const CARD_CONTROLS = "button, a, input, textarea, select, [role], [contenteditable]";
+
 /**
  * The face every card and row shares: the whole of it opens the todo, it rings on keyboard focus,
  * and drags by any part that is not a button. A card about to be ticked dims as it goes.
@@ -155,7 +159,17 @@ function CardShell({
       onPointerEnter={() => lightSplit(todo.id, true)}
       onPointerLeave={() => lightSplit(todo.id, false)}
       onContextMenu={onContextMenu}
+      // The open button lies under the title and details, which take the click instead. So a
+      // click anywhere on this card that is not on one of its controls opens it too.
+      onClick={(event) => {
+        const card = event.currentTarget;
+        const target = event.target;
+        if (!(target instanceof Element) || target.closest("li") !== card) return;
+        const control = target.closest(CARD_CONTROLS);
+        if (control === null || control === card || !card.contains(control)) onOpen(todo.id);
+      }}
       className={cn(
+        !lifted && "cursor-pointer",
         "group/card relative flex items-start gap-2.5 transition-[background-color,border-color,opacity] duration-300 has-[[data-completing]]:opacity-60 has-[[data-todo-open]:focus-visible]:ring-2 has-[[data-todo-open]:focus-visible]:ring-foreground/40 has-[[data-todo-open]:focus-visible]:ring-inset",
         shape === "card" &&
           "rounded-lg border bg-card px-3 py-2.5 hover:border-foreground/25 data-doing:border-primary/40 data-related:border-foreground/35 data-lit:border-foreground/35 data-selected:border-foreground/70 data-selected:ring-1 data-selected:ring-foreground/70 data-selected:ring-inset",
@@ -527,10 +541,22 @@ function useCardActions(
         </Tooltip>
       ))
     : null;
+  const startThread = () => props.actions.startThread(todo);
   return {
     tools: (
       <>
         {buttons ?? main}
+        {/* Only where the details line has room; a corner or reason line keeps to "⋯". */}
+        {mode === "named" ? (
+          <TextAction
+            label={gt`Start a thread`}
+            shortcut={THREAD_KEY}
+            icon={<SquarePenIcon />}
+            iconOnly
+            disabled={!canEdit}
+            onClick={startThread}
+          />
+        ) : null}
         <CardMenu
           todo={todo}
           disabled={!canEdit}
@@ -540,6 +566,7 @@ function useCardActions(
           onRename={onRename}
           onDoing={doing}
           onNudge={nudge ? (direction) => nudge(todo, direction) : undefined}
+          onThread={startThread}
         />
       </>
     ),

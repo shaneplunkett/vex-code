@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const TodoId = TrimmedNonEmptyString.pipe(Schema.brand("TodoId"));
 export type TodoId = typeof TodoId.Type;
@@ -58,6 +58,8 @@ export const Todo = Schema.Struct({
   links: Schema.Array(TodoLink),
   /** The person's own order: lower comes first within a place, and among a todo's subtasks. */
   rank: Schema.Finite,
+  /** The project in this todo's environment that a thread about it starts in. */
+  projectId: Schema.NullOr(ProjectId),
   addedBy: TodoActor,
   activity: Schema.Array(TodoActivity),
   createdAt: IsoDateTime,
@@ -98,6 +100,7 @@ export const TodoSaveInput = Schema.Struct({
   links: Schema.optionalKey(Schema.Array(TodoLink)),
   /** Where it sits among its neighbours. Left out, a todo that is added or moves goes last. */
   rank: Schema.optionalKey(Schema.Finite),
+  projectId: Schema.optionalKey(Schema.NullOr(ProjectId)),
   /** Added to the todo's activity with the time and who wrote it; it is never edited after. */
   comment: Schema.optionalKey(TrimmedNonEmptyString),
 });

@@ -12,6 +12,7 @@ import {
   PlusIcon,
   PlayIcon,
   PauseIcon,
+  SquarePenIcon,
   XIcon,
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
@@ -36,9 +37,19 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { formatDateTimeTimestamp } from "~/timestampFormat";
 
-import { AddRow, CompleteCircle, focusOnMount, IconAction, MOVE_KEYS, StateDot } from "./TodoBits";
+import {
+  AddRow,
+  CompleteCircle,
+  focusOnMount,
+  IconAction,
+  MOVE_KEYS,
+  StateDot,
+  THREAD_KEY,
+  TipWithKey,
+} from "./TodoBits";
 import type { TodoActions } from "./todoActions";
 import { SortableTodos, type TodoDrag } from "./todoDnd";
+import { useLinkableProjects } from "./todoThread";
 import {
   dueDate,
   dueFromDate,
@@ -299,6 +310,94 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+const NO_PROJECT = "";
+
+/**
+ * The project a thread about this todo starts in, from the live ones on the todo's server. A
+ * subtask with none of its own uses its parent's, shown quietly as the empty choice.
+ */
+function ProjectField({
+  todo,
+  todos,
+  canEdit,
+  actions,
+}: Pick<DetailProps, "todo" | "todos" | "canEdit" | "actions">) {
+  const gt = useGT();
+  const projects = useLinkableProjects(actions.environmentId);
+  const titleOf = (id: string | null) => projects.find((project) => project.id === id)?.title;
+  const inherited =
+    todo.projectId === null ? titleOf(parentOf(todos, todo)?.projectId ?? null) : undefined;
+  const linked = todo.projectId === null ? undefined : titleOf(todo.projectId);
+  return (
+    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+      <Select
+        value={todo.projectId ?? NO_PROJECT}
+        disabled={!canEdit}
+        onValueChange={(next) => {
+          const project = projects.find((candidate) => candidate.id === next);
+          const projectId = project?.id ?? null;
+          if (projectId !== todo.projectId) actions.save({ id: todo.id, projectId });
+        }}
+      >
+        <SelectTrigger
+          size="xs"
+          variant="ghost"
+          className="w-auto min-w-0"
+          aria-label={gt`Project`}
+        >
+          <SelectValue>
+            {linked !== undefined ? (
+              <span className="truncate font-normal text-foreground">{linked}</span>
+            ) : todo.projectId !== null ? (
+              <span className="truncate font-normal">
+                <T>Project not found</T>
+              </span>
+            ) : inherited !== undefined ? (
+              <span className="truncate font-normal">
+                <T>
+                  <Var>{inherited}</Var>, from its parent
+                </T>
+              </span>
+            ) : (
+              <span className="font-normal">
+                <T>None</T>
+              </span>
+            )}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectPopup alignItemWithTrigger={false} matchTriggerWidth={false}>
+          <SelectItem value={NO_PROJECT}>
+            <T>None</T>
+          </SelectItem>
+          {projects.map((project) => (
+            <SelectItem key={project.id} value={project.id}>
+              {project.title}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!canEdit}
+              onClick={() => actions.startThread(todo)}
+            />
+          }
+        >
+          <SquarePenIcon />
+          <T>Start a thread</T>
+        </TooltipTrigger>
+        <TooltipPopup>
+          <TipWithKey label={gt`Opens a draft to read before you send it`} shortcut={THREAD_KEY} />
+        </TooltipPopup>
+      </Tooltip>
+    </span>
   );
 }
 
@@ -896,6 +995,9 @@ export function TodoDetail(props: DetailProps) {
             </Select>
           </Property>
         )}
+        <Property label={<T>Project</T>}>
+          <ProjectField todo={todo} todos={todos} canEdit={canEdit} actions={actions} />
+        </Property>
       </dl>
 
       {shows("subtask") ? (

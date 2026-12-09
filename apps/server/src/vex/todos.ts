@@ -117,6 +117,7 @@ const TodoRow = Schema.Struct({
   parent_id: Todo.fields.parentId,
   links_json: Schema.fromJsonString(Todo.fields.links),
   sort_rank: Todo.fields.rank,
+  project_id: Todo.fields.projectId,
   added_by: Todo.fields.addedBy,
   activity_json: Schema.fromJsonString(Todo.fields.activity),
   created_at: Todo.fields.createdAt,
@@ -140,6 +141,7 @@ const rowToTodo = (row: typeof TodoRow.Type): Todo => ({
   parentId: row.parent_id,
   links: row.links_json,
   rank: row.sort_rank,
+  projectId: row.project_id,
   addedBy: row.added_by,
   activity: row.activity_json,
   createdAt: row.created_at,
@@ -171,6 +173,7 @@ const make = Effect.gen(function* () {
               parent_id TEXT,
               links_json TEXT NOT NULL,
               sort_rank REAL NOT NULL DEFAULT 0,
+              project_id TEXT,
               added_by TEXT NOT NULL,
               activity_json TEXT NOT NULL,
               created_at TEXT NOT NULL,
@@ -190,6 +193,9 @@ const make = Effect.gen(function* () {
             yield* sql`ALTER TABLE todos ADD COLUMN sort_rank REAL NOT NULL DEFAULT 0`;
             // Ids count up, so the order they were added becomes the starting order.
             yield* sql`UPDATE todos SET sort_rank = CAST(todo_id AS INTEGER)`;
+          }
+          if (!columns.has("project_id")) {
+            yield* sql`ALTER TABLE todos ADD COLUMN project_id TEXT`;
           }
         }),
       )
@@ -234,6 +240,7 @@ const make = Effect.gen(function* () {
       parent_id: todo.parentId,
       links_json: todo.links,
       sort_rank: todo.rank,
+      project_id: todo.projectId,
       added_by: todo.addedBy,
       activity_json: todo.activity,
       created_at: todo.createdAt,
@@ -242,11 +249,12 @@ const make = Effect.gen(function* () {
     yield* sql`
       INSERT INTO todos (
         todo_id, title, state, space, notes, due, waiting_on, doing,
-        parent_id, links_json, sort_rank, added_by, activity_json, created_at, updated_at
+        parent_id, links_json, sort_rank, project_id, added_by, activity_json, created_at,
+        updated_at
       ) VALUES (
         ${row.todo_id}, ${row.title}, ${row.state}, ${row.space}, ${row.notes}, ${row.due},
         ${row.waiting_on}, ${row.doing}, ${row.parent_id}, ${row.links_json}, ${row.sort_rank},
-        ${row.added_by}, ${row.activity_json}, ${row.created_at}, ${row.updated_at}
+        ${row.project_id}, ${row.added_by}, ${row.activity_json}, ${row.created_at}, ${row.updated_at}
       )
       ON CONFLICT (todo_id) DO UPDATE SET
         title = excluded.title,
@@ -259,6 +267,7 @@ const make = Effect.gen(function* () {
         parent_id = excluded.parent_id,
         links_json = excluded.links_json,
         sort_rank = excluded.sort_rank,
+        project_id = excluded.project_id,
         activity_json = excluded.activity_json,
         updated_at = excluded.updated_at
     `;
@@ -370,6 +379,8 @@ const make = Effect.gen(function* () {
             // Added or moved without a place given, it goes last, after everything already there.
             rank:
               input.rank ?? (existing !== undefined && !moved ? existing.rank : yield* lastRank),
+            projectId:
+              input.projectId === undefined ? (existing?.projectId ?? null) : input.projectId,
             addedBy: existing?.addedBy ?? by,
             activity: trimActivity([
               ...(existing?.activity ?? [{ at: now, by }]),

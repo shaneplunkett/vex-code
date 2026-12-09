@@ -17,9 +17,9 @@ const MOVE_KEYS = {
 
 /**
  * Keys for whoever has a todo focused: j and k move between todos, x ticks one, i, t, n, l, w and g
- * send it to Inbox, Today, Next, Later, Waiting or Let go, s starts or stops it, Alt with an arrow moves it, e or F2
- * renames it. "/" goes to the add field and "?" lists them all. Escape leaves a field first, then
- * closes the details.
+ * send it to Inbox, Today, Next, Later, Waiting or Let go, s starts or stops it, c starts a thread
+ * about it, Alt with an arrow moves it, e or F2 renames it. "/" goes to the add field and "?" lists
+ * them all. Escape leaves a field first, then closes the details.
  */
 export function handleTodoKeys(
   event: KeyboardEvent<HTMLElement>,
@@ -94,6 +94,9 @@ export function handleTodoKeys(
   } else if (key === "x") {
     event.preventDefault();
     actions.toggleDone(todo);
+  } else if (key === "c") {
+    event.preventDefault();
+    actions.startThread(todo);
   } else if (key === "s" && !isClosed(todo.state)) {
     event.preventDefault();
     actions.setDoing(todo, !todo.doing);

@@ -21741,5 +21741,37 @@
   "847c4d6d17010ebb": "Added to Inbox",
   "a3a18ba83fbfaa2e": "Show",
   "b9ec28d4ad7af79d": "Nothing for today yet. Press T on an Inbox todo, or pick one on the board.",
-  "3b985a7dab7882b9": [["title"], ", position ", ["position"], " of ", ["total"]]
+  "3b985a7dab7882b9": [["title"], ", position ", ["position"], " of ", ["total"]],
+  "105682e782028eaf": "Start a thread",
+  "263ab8779a823d5a": "Start a thread",
+  "ef711b61b7d31e27": "Opens a draft to read before you send it",
+  "bd26d6f854905e6b": "Project not found",
+  "6f9f53cc1ab03489": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", from its parent"
+  ],
+  "a87212dee280b4c9": "None",
+  "6c19e03916ec411b": "Start a thread about it",
+  "0970ff9e6fc2020e": "Could not start a thread about this todo",
+  "727f12e89e8365c8": [
+    "This thread is about my todo \"",
+    ["title"],
+    "\" (todo ",
+    ["id"],
+    "). Read it with todo_get first, notes, subtasks and activity included, then tell me where it stands and what you'd do first."
+  ],
+  "3ca419afc6c3388b": [
+    "This thread is about my todo \"",
+    ["title"],
+    "\" (todo ",
+    ["id"],
+    "), a subtask of \"",
+    ["parentTitle"],
+    "\" (todo ",
+    ["parentId"],
+    "). Read both with todo_get first, notes, subtasks and activity included, then tell me where it stands and what you'd do first."
+  ]
 }

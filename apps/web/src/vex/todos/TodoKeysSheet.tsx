@@ -98,6 +98,9 @@ export function TodoKeysSheet({
             <KeyRow keys={["S"]}>
               <T>Start or stop working on it</T>
             </KeyRow>
+            <KeyRow keys={["C"]}>
+              <T>Start a thread about it</T>
+            </KeyRow>
             <KeyRow keys={["E"]}>
               <T>Rename</T>
             </KeyRow>

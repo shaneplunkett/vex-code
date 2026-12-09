@@ -21,6 +21,7 @@ import {
   PencilIcon,
   PlayIcon,
   PlusIcon,
+  SquarePenIcon,
   StickyNoteIcon,
   SunIcon,
 } from "lucide-react";
@@ -278,6 +279,7 @@ export function CardMenu({
   onRename,
   onNudge,
   onDoing,
+  onThread,
 }: {
   readonly todo: Todo;
   readonly disabled: boolean;
@@ -290,6 +292,7 @@ export function CardMenu({
   readonly onDoing?: (() => void) | undefined;
   /** Moves it one place up or down among its neighbours; left out where order is not the person's. */
   readonly onNudge?: ((direction: "up" | "down") => void) | undefined;
+  readonly onThread: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -375,6 +378,12 @@ export function CardMenu({
             ))}
           </MenuSubPopup>
         </MenuSub>
+        <MenuSeparator />
+        <MenuItem onClick={onThread}>
+          <SquarePenIcon />
+          <T>Start a thread</T>
+          <MenuShortcut>{THREAD_KEY}</MenuShortcut>
+        </MenuItem>
         {onNudge ? (
           <>
             <MenuSeparator />
@@ -408,6 +417,9 @@ export const MOVE_KEYS: Partial<Record<TodoState, string>> = {
   done: "X",
   letgo: "G",
 };
+
+/** The key that opens a draft thread about the focused todo. */
+export const THREAD_KEY = "C";
 
 const DUE_TEXT = {
   outline: "",
