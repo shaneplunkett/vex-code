@@ -5,6 +5,7 @@ import {
   type ProviderSessionId,
   type WorkspaceEnvironmentStatus,
 } from "@t3tools/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -61,7 +62,7 @@ const layerFor = (world: World) =>
   WorkspaceEnvironmentTurns.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
         Layer.succeed(WorkspaceEnvironment, {
           resolve: () =>
             Effect.sync(() => ({

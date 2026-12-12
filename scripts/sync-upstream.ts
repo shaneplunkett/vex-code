@@ -224,16 +224,28 @@ export function selectLatestNightlyTag(rawTags: string): string | undefined {
     .find((tag) => tag.length > 0);
 }
 
+const vexLayerPath = (modulePath: string) =>
+  modulePath.slice(modulePath.lastIndexOf("/vex/") + "/vex/".length);
+
+/** A subdirectory is one feature: its modules import each other, and any of them can be its seam. */
+function vexFeature(modulePath: string): string {
+  const layerPath = vexLayerPath(modulePath);
+  const directoryEnd = layerPath.indexOf("/");
+  return directoryEnd === -1
+    ? modulePath
+    : modulePath.slice(0, modulePath.length - layerPath.length + directoryEnd);
+}
+
 /**
  * Import specifiers that would wire this Vex module into the rest of the app. TypeScript modules are
  * imported with or without their extension, other assets always carry theirs. The trailing quote keeps
  * `vex/theme` from matching an import of `vex/theme.css`.
  */
 function vexImportSpecifiers(modulePath: string): ReadonlyArray<string> {
-  const basename = modulePath.slice(modulePath.lastIndexOf("/") + 1);
-  const scriptExtension = /\.tsx?$/.exec(basename);
+  const layerPath = vexLayerPath(modulePath);
+  const scriptExtension = /\.tsx?$/.exec(layerPath);
   const candidates =
-    scriptExtension === null ? [basename] : [basename, basename.slice(0, scriptExtension.index)];
+    scriptExtension === null ? [layerPath] : [layerPath, layerPath.slice(0, scriptExtension.index)];
   return candidates.flatMap((candidate) => [`vex/${candidate}"`, `vex/${candidate}'`]);
 }
 
@@ -248,12 +260,18 @@ export function findDroppedVexSeams(
   vexModulePaths: ReadonlyArray<string>,
   externalImportSources: string,
 ): ReadonlyArray<string> {
+  const wiredFeatures = new Set(
+    vexModulePaths
+      .filter((modulePath) =>
+        vexImportSpecifiers(modulePath).some((specifier) =>
+          externalImportSources.includes(specifier),
+        ),
+      )
+      .map(vexFeature),
+  );
   return vexModulePaths.filter(
     (modulePath) =>
-      !/\.test\.[cm]?tsx?$/.test(modulePath) &&
-      !vexImportSpecifiers(modulePath).some((specifier) =>
-        externalImportSources.includes(specifier),
-      ),
+      !/\.test\.[cm]?tsx?$/.test(modulePath) && !wiredFeatures.has(vexFeature(modulePath)),
   );
 }
 
@@ -285,7 +303,7 @@ const ensureVexSeamsIntact = Effect.fn("ensureVexSeamsIntact")(function* (rootDi
       "grep",
       "-h",
       "-E",
-      "vex/[A-Za-z0-9._-]+[\"']",
+      "vex/[A-Za-z0-9._/-]+[\"']",
       "--",
       "apps",
       "packages",
@@ -432,8 +450,7 @@ export const syncUpstream = Effect.fn("syncUpstream")(function* (
     let ranMobileLint = false;
     if (!(options.skipChecks ?? false)) {
       yield* runVisibleCommand(rootDir, "pnpm", ["install", "--frozen-lockfile"]);
-      yield* runVisibleCommand(rootDir, "vp", ["check"]);
-      yield* runVisibleCommand(rootDir, "vp", ["run", "typecheck"]);
+      yield* runVisibleCommand(rootDir, "vp", ["run", "check"]);
 
       const changedPaths = (yield* runGit(rootDir, ["diff", "--cached", "--name-only"])).stdout
         .split("\n")

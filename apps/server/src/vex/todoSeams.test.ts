@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -64,7 +63,7 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "apps/web/src/components/sidebar/mainAppLocation.ts",
-    expects: ['pathname === "/todos"'],
+    expects: ["issues|workflows|todos)"],
     why: "the sidebar treats Todos as a utility page",
   },
   {

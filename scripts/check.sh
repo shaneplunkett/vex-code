@@ -12,5 +12,4 @@ statix check .
 git ls-files --cached --others --exclude-standard -z '*.nix' ':!.repos' | xargs -0 -r deadnix --fail
 
 # TypeScript, through upstream's Vite+ toolchain.
-vp check
-vp run typecheck
+vp run check

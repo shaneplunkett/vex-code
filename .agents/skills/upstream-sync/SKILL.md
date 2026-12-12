@@ -19,7 +19,7 @@ behaviour audit and the briefing carry equal weight with the merge.
 3. Resolve conflicts, then `vp i`.
 4. Reattach every seam `apps/server/src/vex/workspaceEnvironmentSeams.test.ts`
    reports. New providers need a direnv decision too.
-5. Done when `vp check`, `vp run typecheck`, and the vex and seam tests pass.
+5. Done when `vp run check` and the vex and seam tests pass.
 
 ## 2. Behaviour audit
 

@@ -72,6 +72,12 @@ it("ignores Vex tests, which only ever import their own module", () => {
   assert.isEmpty(findDroppedVexSeams(["apps/web/src/vex/theme.test.ts"], ""));
 });
 
+it("treats a Vex subdirectory as one feature wired in by any of its modules", () => {
+  const todos = ["apps/web/src/vex/todos/TodosPanel.tsx", "apps/web/src/vex/todos/todoState.ts"];
+  assert.isEmpty(findDroppedVexSeams(todos, 'from "../../vex/todos/TodosPanel"'));
+  assert.deepStrictEqual(findDroppedVexSeams(todos, 'from "../../vex/TodosPanel"'), todos);
+});
+
 it.layer(NodeServices.layer)("sync-upstream", (it) => {
   it.effect("merges the newest upstream nightly locally without pushing the fork", () =>
     Effect.gen(function* () {
