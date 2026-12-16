@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema";
 
 import { IsoDateTime, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
+export * from "./todoCalendar.ts";
+
 export const TodoId = TrimmedNonEmptyString.pipe(Schema.brand("TodoId"));
 export type TodoId = typeof TodoId.Type;
 
@@ -42,6 +44,13 @@ export type TodoActivity = typeof TodoActivity.Type;
 /** A calendar day, `YYYY-MM-DD`, with no time or zone. */
 const TodoDueDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
 
+const PlannedAt = Schema.NullOr(
+  Schema.String.check(
+    Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/),
+    Schema.makeFilter((value) => Number.isFinite(Date.parse(value))),
+  ),
+);
+
 export const Todo = Schema.Struct({
   id: TodoId,
   title: TrimmedNonEmptyString,
@@ -49,6 +58,8 @@ export const Todo = Schema.Struct({
   space: TodoSpace,
   notes: Schema.String,
   due: Schema.NullOr(TodoDueDate),
+  /** An instant inside a calendar gap, not a deadline. Older servers omit it. */
+  plannedAt: Schema.optionalKey(PlannedAt),
   /** Why it is in `waiting`: who or what it is stuck on and what for. Free text, not only a person. */
   waitingOn: Schema.NullOr(TrimmedNonEmptyString),
   /** The one todo being worked on now; only a todo in `today` can be. */
@@ -88,6 +99,12 @@ export const TodoSaveInput = Schema.Struct({
   space: Schema.optionalKey(TodoSpace),
   notes: Schema.optionalKey(Schema.String),
   due: Schema.optionalKey(Schema.NullOr(TodoDueDate)),
+  plannedAt: Schema.optionalKey(
+    PlannedAt.annotate({
+      description:
+        "Place a card in the T3 day plan at an ISO instant with offset inside a free gap today or tomorrow. Sets state to today. Null returns it to Anytime. Does not change due or Google.",
+    }),
+  ),
   waitingOn: Schema.optionalKey(
     Schema.NullOr(TrimmedNonEmptyString).annotate({
       description:

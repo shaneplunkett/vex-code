@@ -13,6 +13,7 @@ import {
   TODO_MOVED_LABEL,
   type TodoSnapshot,
 } from "./todoState";
+import { focusTodo } from "./todoNudge";
 import { useStartTodoThread } from "./todoThread";
 import { offerUndo } from "./todoUndo";
 
@@ -64,15 +65,26 @@ export function useTodoActions(environmentId: EnvironmentId, todos: ReadonlyArra
     });
 
   /** Moves a todo to another place, last there unless `rank` says where, and offers Undo. */
-  const move = async (todo: Todo, state: TodoState, rank?: number) => {
+  const move = async (todo: Todo, state: TodoState, rank?: number, plannedAt?: string | null) => {
     const snapshot = snapshotOf(todos, todo);
     if (rank !== undefined) place(todo, state, rank);
-    const result = await save({ id: todo.id, state, ...(rank === undefined ? {} : { rank }) });
+    const result = await save({
+      id: todo.id,
+      state,
+      ...(rank === undefined ? {} : { rank }),
+      ...(plannedAt === undefined ? {} : { plannedAt }),
+    });
     if (result._tag !== "Success") {
       unplace(todo);
       return;
     }
     if (state !== todo.state) undoable(todo, state, snapshot);
+  };
+
+  const setDoing = async (todo: Todo, doing: boolean) => {
+    const result = await save({ id: todo.id, doing });
+    // Pinning moves the card to a different list, replacing the button that had focus.
+    if (result._tag === "Success") requestAnimationFrame(() => focusTodo(todo.id));
   };
 
   const reorder = async (todo: Todo, rank: number) => {
@@ -105,9 +117,10 @@ export function useTodoActions(environmentId: EnvironmentId, todos: ReadonlyArra
     environmentId,
     save: (input: TodoSaveInput) => void save(input),
     move: (todo: Todo, state: TodoState, rank?: number) => void move(todo, state, rank),
+    schedule: (todo: Todo, at: string | null) => void move(todo, "today", undefined, at),
     reorder: (todo: Todo, rank: number) => void reorder(todo, rank),
     toggleDone: (todo: Todo) => void toggleDone(todo),
-    setDoing: (todo: Todo, doing: boolean) => void save({ id: todo.id, doing }),
+    setDoing: (todo: Todo, doing: boolean) => void setDoing(todo, doing),
     /** Opens a draft about it; nothing is written to the todo. */
     startThread,
     view,

@@ -303,7 +303,7 @@ function Title({
   readonly strong?: boolean;
   /** Rows keep to one line and cut a long title short, hovered or not. */
   readonly oneLine?: boolean;
-  /** The side panel's doing row gives its title two lines before cutting it. */
+  /** The narrow thread panel has room for a second line. */
   readonly twoLines?: boolean;
   /** Quiet marks after a short title, dropped when the title fills its line. */
   readonly trailing?: ReactNode;
@@ -416,8 +416,9 @@ function DoingRow({
         <PauseIcon />
         <T context="button: stop working on this todo for now">Stop</T>
       </Button>
-      {/* Stop's own padding stands in for the gap, so the space word keeps the meta gap. */}
-      {details === null ? null : <span className="-ms-3.5 flex min-w-0 flex-1">{details}</span>}
+      {details === null ? null : (
+        <span className="ms-auto flex min-w-0 justify-end">{details}</span>
+      )}
     </div>
   );
 }
@@ -452,14 +453,17 @@ function CardSubtasks({
             disabled={!canEdit}
             onToggle={() => actions.toggleDone(subtask)}
           />
-          <span
+          <div
             className={cn(
               "min-w-0 flex-1 text-sm leading-5 wrap-break-word",
               isClosed(subtask.state) && "text-muted-foreground line-through",
             )}
           >
             {subtask.title}
-          </span>
+            {subtask.doing && todo.state === "today" ? (
+              <DoingRow todo={subtask} actions={actions} canEdit={canEdit} />
+            ) : null}
+          </div>
           {subtask.state !== todo.state && !isClosed(subtask.state) ? (
             <span className="inline-flex h-5 shrink-0 items-center gap-1 text-xs text-muted-foreground">
               <StateDot state={subtask.state} />
@@ -480,7 +484,7 @@ function useCardActions(
   props: CardProps & {
     readonly renaming: boolean;
     readonly onRename: () => void;
-    readonly mode: "named" | "menu" | "icons";
+    readonly mode: "named" | "menu" | "icons" | "panel";
     /** Inbox and Later rows sort with a button per place instead of one main action. */
     readonly moves?: RowMoves | undefined;
   },
@@ -493,7 +497,7 @@ function useCardActions(
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
   // Out of the way while renaming, and on the lifted copy that follows the pointer.
   if (renaming || props.drag === undefined) return { tools: null, onContextMenu: undefined };
-  const iconOnly = mode === "icons";
+  const iconOnly = mode === "icons" || mode === "panel";
   const doing =
     todo.state === "today" ? () => props.actions.setDoing(todo, !todo.doing) : undefined;
   const main =
@@ -547,7 +551,7 @@ function useCardActions(
       <>
         {buttons ?? main}
         {/* Only where the details line has room; a corner or reason line keeps to "⋯". */}
-        {mode === "named" ? (
+        {mode === "named" || mode === "panel" ? (
           <TextAction
             label={gt`Start a thread`}
             shortcut={THREAD_KEY}
@@ -613,6 +617,7 @@ export function TodayCard(
   props: CardProps & {
     /** The lifted copy starts folded, so it stays small while it moves. */
     readonly subtasksOpen?: boolean;
+    readonly placement?: ReactNode;
     /** The side panel shows Today as rows, like its Inbox; a group on the board, as flat rows. */
     readonly shape?: Shape;
     /** A subtask row under its parent's title in the side panel. */
@@ -629,12 +634,12 @@ export function TodayCard(
   const [renaming, setRenaming] = useState(false);
   const onRename = () => setRenaming(true);
   const progress = subtaskProgress(todos, todo);
-  const details = metaShape({ todo, todos, showSpace });
+  const details = props.placement ? "line" : metaShape({ todo, todos, showSpace });
   const { tools, onContextMenu } = useCardActions({
     ...props,
     renaming,
     onRename,
-    mode: details === "line" || shape === "row" ? "named" : "menu",
+    mode: shape === "row" ? "panel" : details === "line" ? "named" : "menu",
   });
   const small = shape === "flat" || nested;
   const meta = (
@@ -642,8 +647,7 @@ export function TodayCard(
       todo={todo}
       todos={todos}
       showSpace={showSpace}
-      oneLine={shape === "row"}
-      columns={shape === "row"}
+      panel={shape === "row"}
       subtasks={
         progress === null ? undefined : (
           <button
@@ -673,47 +677,35 @@ export function TodayCard(
     />
   );
   const shell = { ...props, shape, nested, onRename, onContextMenu };
-  if (shape === "row" && todo.doing) {
-    // Like the board's doing card: the whole title first, then "On it now" and Stop under it.
-    return (
-      <CardShell {...shell}>
-        {circle}
-        <div className="relative flex min-w-0 flex-1 flex-col gap-1.5">
-          <Title
-            todo={todo}
-            actions={actions}
-            renaming={renaming}
-            onDone={() => setRenaming(false)}
-            agent={false}
-            twoLines
-            strong={!nested}
-          />
-          <DoingRow {...props} />
-          {tools === null ? null : <Veil shape="row">{tools}</Veil>}
-        </div>
-      </CardShell>
+  const title = (
+    <Title
+      todo={todo}
+      actions={actions}
+      renaming={renaming}
+      onDone={() => setRenaming(false)}
+      agent={details === "agent" || (shape === "row" && todo.addedBy === "agent")}
+      twoLines={shape === "row"}
+      strong={shape === "card" || (shape === "row" && !nested)}
+      trailing={shape !== "row" && details === "trail" && !todo.doing ? meta : undefined}
+      className={shape === "row" || details === "line" ? "" : "pe-6"}
+    />
+  );
+  const heading =
+    props.placement && !renaming ? (
+      <div className="flex min-w-0 items-start justify-between gap-1">
+        {title}
+        {props.placement}
+      </div>
+    ) : (
+      title
     );
-  }
   if (shape === "row") {
     return (
       <CardShell {...shell}>
         {circle}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <RowLine
-            title={
-              <Title
-                todo={todo}
-                actions={actions}
-                renaming={renaming}
-                onDone={() => setRenaming(false)}
-                agent={todo.addedBy === "agent"}
-                oneLine
-                strong={!nested}
-              />
-            }
-            meta={meta}
-            tools={tools}
-          />
+          <RowLine panel title={heading} meta={meta} tools={tools} />
+          <DoingRow {...props} />
           {open ? <CardSubtasks {...props} className="-mb-3" /> : null}
         </div>
       </CardShell>
@@ -723,16 +715,7 @@ export function TodayCard(
     <CardShell {...shell}>
       {circle}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Title
-          todo={todo}
-          actions={actions}
-          renaming={renaming}
-          onDone={() => setRenaming(false)}
-          agent={details === "agent"}
-          strong={shape === "card"}
-          trailing={details === "trail" && !todo.doing ? meta : undefined}
-          className={details === "line" ? "" : "pe-6"}
-        />
+        {heading}
         <WaitingLine
           todo={todo}
           todos={todos}
@@ -812,18 +795,37 @@ export function LaneCard(props: CardProps & { readonly shape?: "card" | "flat" }
 }
 
 /**
- * A row's one line: the title, then its details a short gap after it. Its buttons float over the
- * line's end on hover, so the row keeps its look and height whether pointed at or not.
+ * Keep the panel’s controls separate from the date and fold button, even on hover.
  */
 function RowLine({
+  panel = false,
   title,
   meta,
   tools,
 }: {
+  readonly panel?: boolean;
   readonly title: ReactNode;
   readonly meta: ReactNode;
   readonly tools: ReactNode;
 }) {
+  if (panel) {
+    return (
+      <div className="flex min-w-0 flex-col gap-0.5">
+        {title}
+        <div className="flex min-h-5 items-center justify-between gap-1">
+          {meta}
+          {tools ? (
+            <span
+              {...stopDrag}
+              className="relative z-10 ms-auto flex shrink-0 items-center pointer-events-none opacity-0 group-hover/card:pointer-events-auto pointer-coarse:pointer-events-auto group-hover/card:opacity-100 group-has-[:focus-visible]/card:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100"
+            >
+              {tools}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="relative flex h-5 min-w-0 items-center gap-3">
       {title}
@@ -846,7 +848,7 @@ export function ListRow(
     readonly nested?: boolean;
   },
 ) {
-  const { todo, todos, canEdit, actions } = props;
+  const { todo, todos, canEdit, actions, moves } = props;
   const nested = props.nested ?? false;
   const showSpace = props.showSpace && !nested;
   const [renaming, setRenaming] = useState(false);
@@ -855,7 +857,7 @@ export function ListRow(
     ...props,
     renaming,
     onRename,
-    mode: "named",
+    mode: moves ? "named" : "panel",
   });
   return (
     <CardShell
@@ -875,6 +877,7 @@ export function ListRow(
       />
       <div className="min-w-0 flex-1">
         <RowLine
+          panel={!moves}
           title={
             <Title
               todo={todo}
@@ -882,10 +885,19 @@ export function ListRow(
               renaming={renaming}
               onDone={() => setRenaming(false)}
               agent={todo.addedBy === "agent"}
-              oneLine
+              oneLine={!!moves}
+              twoLines={!moves}
             />
           }
-          meta={<TodoMeta todo={todo} todos={todos} showSpace={showSpace} oneLine columns />}
+          meta={
+            <TodoMeta
+              todo={todo}
+              todos={todos}
+              showSpace={showSpace}
+              panel={!moves}
+              columns={!!moves}
+            />
+          }
           tools={tools}
         />
       </div>

@@ -1,5 +1,6 @@
 import {
   closestCorners,
+  pointerWithin,
   DndContext,
   DragOverlay,
   useDroppable,
@@ -17,6 +18,7 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
 import { AddRow, CountBadge, StateDot } from "./TodoBits";
+import { CalendarAgenda, PlaceTask, PlanDays, useDayPlan } from "./TodoCalendar";
 import { LaneCard, ParentHeader, TodayCard, type CardProps } from "./TodoCards";
 import type { TodoActions } from "./todoActions";
 import {
@@ -102,12 +104,14 @@ function Lane({
   lane,
   count,
   phoneHidden,
+  header,
   children,
 }: {
   readonly lane: Lane;
   /** One figure: the open count, or for Today once something is done, "2/8" done of the day. */
   readonly count: ReactNode;
   readonly phoneHidden: boolean;
+  readonly header?: ReactNode;
   readonly children: ReactNode;
 }) {
   const m = useMessages();
@@ -126,11 +130,13 @@ function Lane({
         phoneHidden && "max-sm:hidden",
       )}
     >
-      <h2 className="flex h-7 items-center gap-2 px-1.5 text-base font-semibold max-sm:hidden">
-        <StateDot state={lane} />
-        {m(TODO_STATE_LABEL[lane])}
-        <CountBadge count={count} />
-      </h2>
+      {header ?? (
+        <h2 className="flex h-7 items-center gap-2 px-1.5 text-base font-semibold max-sm:hidden">
+          <StateDot state={lane} />
+          {m(TODO_STATE_LABEL[lane])}
+          <CountBadge count={count} />
+        </h2>
+      )}
       {children}
     </section>
   );
@@ -172,7 +178,7 @@ function LaneTabs({
 /** What an empty lane says, so it reads as somewhere to drop a card rather than a gap. */
 const EMPTY_LANE = {
   next: <T>Drop a todo here, or add what comes after today.</T>,
-  today: <T>Nothing for today yet. Drag one in from Next, or press T on any todo.</T>,
+  today: <T>No todos planned.</T>,
   waiting: <T>Nothing waiting on anyone. Drop a todo here when it is stuck.</T>,
   done: <T>Nothing done yet. Tick a circle and it lands here.</T>,
 } as const;
@@ -202,8 +208,11 @@ export function TodosBoard({
     readonly columns: Columns;
   } | null>(null);
 
+  const plan = useDayPlan(actions.environmentId, todos);
+  const activeCard = plan.pinned;
   const laneCards = (lane: Lane) => {
     const cards = cardsIn(todos, lane);
+    if (lane === "today") return cards.filter((todo) => !plan.scheduled.has(todo.id));
     return lane === "done" ? newestFirst(cards).slice(0, doneShown) : cards;
   };
   const shown: Columns = {
@@ -233,7 +242,11 @@ export function TodosBoard({
       actions,
       onOpen,
     };
-    return laneOf(todo.id) === "today" ? <TodayCard {...props} /> : <LaneCard {...props} />;
+    return laneOf(todo.id) === "today" || plan.scheduled.has(todo.id) ? (
+      <TodayCard {...props} />
+    ) : (
+      <LaneCard {...props} />
+    );
   };
 
   return (
@@ -242,7 +255,22 @@ export function TodosBoard({
       <DndContext
         sensors={sensors}
         accessibility={{ announcements }}
-        collisionDetection={closestCorners}
+        collisionDetection={(args) => {
+          // Moving a card changes its size and its neighbours. Let the pointer pick the
+          // lane first so those measurements can't bounce it back into the previous lane.
+          const hits = pointerWithin(args);
+          const gap = hits.find(({ id }) => String(id).startsWith("gap:"));
+          if (gap) return [gap];
+          const target = hits.find((hit) => laneFromId(hit.id) !== null);
+          const lane = target && laneFromId(target.id);
+          if (!lane) return [];
+          const ids = new Set<UniqueIdentifier>(columns[lane]);
+          ids.add(laneId(lane));
+          return closestCorners({
+            ...args,
+            droppableContainers: args.droppableContainers.filter(({ id }) => ids.has(firstOf(id))),
+          });
+        }}
         onDragStart={({ active }) => {
           const todo = byId(active.id);
           if (todo) setDrag({ id: todo.id, columns: shown });
@@ -270,8 +298,29 @@ export function TodosBoard({
           setDrag(null);
           const todo = byId(active.id);
           const lane = laneOf(active.id, current);
-          if (!todo || lane === null || over === null) return;
-          const order = dropOrder(parentRuns(lookup(current[lane]), todos), todo.id, over.id);
+          if (!todo || over === null) return;
+          const gap = plan.day.gaps.find((item) => over.id === `gap:${item.start}`);
+          if (plan.ready && gap && todo !== activeCard) {
+            actions.schedule(todo, plan.placeAt(gap));
+            return;
+          }
+          if (plan.scheduled.has(todo.id)) {
+            const target = laneOf(over.id);
+            if (target === "today") actions.schedule(todo, null);
+            else if (target) {
+              actions.move(todo, target);
+              if (target === "waiting" && todo.waitingOn === null)
+                onOpen(todo.id, { askWhy: true });
+            }
+            return;
+          }
+          if (lane === null || (lane === "today" && todo === activeCard)) return;
+          const inList = (id: Todo["id"]) => lane !== "today" || id !== activeCard?.id;
+          const order = dropOrder(
+            parentRuns(lookup(current[lane].filter(inList)), todos),
+            todo.id,
+            over.id,
+          );
           if (lane === "done") {
             if (todo.state !== "done") actions.move(todo, "done");
             return;
@@ -284,7 +333,7 @@ export function TodosBoard({
           if (todo.state !== lane) {
             actions.move(todo, lane, rank);
             if (lane === "waiting" && todo.waitingOn === null) onOpen(todo.id, { askWhy: true });
-          } else if (index !== shown[lane].indexOf(todo.id) && rank !== undefined) {
+          } else if (index !== shown[lane].filter(inList).indexOf(todo.id) && rank !== undefined) {
             actions.reorder(todo, rank);
           }
         }}
@@ -299,7 +348,11 @@ export function TodosBoard({
             onScroll={(event) => markEdges(event.currentTarget)}
           >
             {LANES.map((lane) => {
-              const ids = columns[lane];
+              const pinned =
+                lane === "today" && activeCard && columns[lane].includes(activeCard.id)
+                  ? activeCard
+                  : null;
+              const ids = columns[lane].filter((id) => id !== pinned?.id);
               const total = cardsIn(todos, lane).length;
               const units = parentRuns(lookup(ids), todos);
               const sortable = sortIds(units, drag?.id ?? null);
@@ -310,7 +363,7 @@ export function TodosBoard({
                   key={todo.id}
                   id={todo.id}
                   disabled={!canEdit}
-                  sealed={sealed && grouped}
+                  sealed={todo === pinned || plan.scheduled.has(todo.id) || (sealed && grouped)}
                 >
                   {(itemDrag) => {
                     const props: CardProps = {
@@ -323,11 +376,19 @@ export function TodosBoard({
                       actions,
                       onOpen,
                       drag: itemDrag,
-                      ...(lane === "done" ? {} : { nudge }),
+                      ...(lane === "done" || todo === pinned ? {} : { nudge }),
                     };
                     const shape = grouped ? "flat" : "card";
                     return lane === "today" ? (
-                      <TodayCard {...props} shape={shape} />
+                      <TodayCard
+                        {...props}
+                        shape={shape}
+                        placement={
+                          canEdit && plan.ready && todo !== pinned && todo.state === "today" ? (
+                            <PlaceTask plan={plan} todo={todo} actions={actions} />
+                          ) : null
+                        }
+                      />
                     ) : (
                       <LaneCard {...props} shape={shape} />
                     );
@@ -344,18 +405,31 @@ export function TodosBoard({
                   />
                 );
               const finished = lane === "today" ? doneToday(todos) : 0;
+              const open = lane === "today" ? total - plan.following.placed.length : total;
+              const count =
+                finished > 0 ? gt`${{ done: finished }}/${{ all: finished + open }} done` : open;
               return (
                 <Lane
                   key={lane}
                   lane={lane}
-                  count={
-                    finished > 0
-                      ? gt`${{ done: finished }}/${{ all: finished + total }} done`
-                      : total
+                  count={count}
+                  header={
+                    lane === "today" && plan.visible ? <PlanDays plan={plan} count={count} /> : null
                   }
                   phoneHidden={lane !== phoneLane}
                 >
-                  {ids.length === 0 ? (
+                  {pinned && !plan.nextDay ? <ul>{card(pinned, false)}</ul> : null}
+                  {lane === "today" ? (
+                    <CalendarAgenda
+                      plan={plan}
+                      canEdit={canEdit}
+                      actions={actions}
+                      landing={landing}
+                      renderCard={(todo) => card(todo, false)}
+                      board
+                    />
+                  ) : null}
+                  {ids.length === 0 && !pinned && !(lane === "today" && plan.ready) ? (
                     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-foreground/15 p-2 pt-5 text-center text-xs text-balance text-muted-foreground">
                       <p className="px-2">{EMPTY_LANE[lane]}</p>
                       {adder ?? <span className="h-3" />}

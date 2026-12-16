@@ -495,13 +495,12 @@ export function TodoMeta({
   todos,
   showSpace,
   subtasks,
-  oneLine = false,
+  panel = false,
   columns = false,
 }: MetaInput & {
   /** Shown in place of the plain count, such as a button that folds the list away. */
   readonly subtasks?: ReactNode;
-  /** Rows keep to their one line, so everything past it drops; cards wrap the essentials instead. */
-  readonly oneLine?: boolean;
+  readonly panel?: boolean;
   /** Full-page rows: due, subtasks and space in fixed columns at the row's end, so rows line up. */
   readonly columns?: boolean;
 }) {
@@ -569,36 +568,35 @@ export function TodoMeta({
     // A row's agent mark rides on its title, like a card's.
     const marks = optional.filter((item) => item.key !== "space" && item.key !== "agent");
     return (
-      // Fixed columns line rows up; with no room they wrap out of sight from the end. The row's
-      // actions take their place whole on hover, so no column vanishes on its own.
+      // Fixed columns line rows up. They are laid out from the row's end, so with no room the
+      // marks wrap away first and the space last. Every column is a full line tall, or a wrapped
+      // line would show under a shorter first one. The row's actions take their place on hover.
       <div
         className={cn(
-          "flex h-5 min-w-0 flex-1 basis-0 flex-wrap items-center justify-end gap-x-3 overflow-hidden transition-opacity group-hover/card:opacity-0 group-has-[:focus-visible]/card:opacity-0 group-has-data-popup-open/card:opacity-0",
+          "flex h-5 min-w-0 flex-1 basis-0 flex-row-reverse flex-wrap gap-x-3 overflow-hidden transition-opacity group-hover/card:opacity-0 group-has-[:focus-visible]/card:opacity-0 group-has-data-popup-open/card:opacity-0",
           text,
         )}
       >
-        {marks.length === 0 ? null : <span className="flex items-center gap-2">{marks}</span>}
-        <span className="flex w-16 justify-end">
-          {essential.find((item) => item.key === "due")}
-        </span>
-        <span className="flex min-w-10 justify-end">
+        {showSpace ? (
+          <span className="flex h-5 w-14 items-center justify-end">{optional[0]}</span>
+        ) : null}
+        <span className="flex h-5 min-w-10 items-center justify-end">
           {essential.find((item) => item.key === "progress")}
         </span>
-        {showSpace ? <span className="flex w-14 justify-end">{optional[0]}</span> : null}
+        <span className="flex h-5 w-16 items-center justify-end">
+          {essential.find((item) => item.key === "due")}
+        </span>
+        {marks.length === 0 ? null : <span className="flex h-5 items-center gap-2">{marks}</span>}
       </div>
     );
   }
   if (essential.length + optional.length === 0) return null;
-  if (oneLine) {
+  if (panel) {
+    const marks = optional.filter((item) => item.key !== "agent");
     return (
-      <div
-        className={cn(
-          "flex h-4 max-w-1/2 min-w-0 shrink-0 flex-wrap items-center gap-x-2 overflow-hidden",
-          text,
-        )}
-      >
+      <div className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1", text)}>
         {essential}
-        {optional}
+        {marks.length ? <span className="inline-flex items-center gap-1">{marks}</span> : null}
       </div>
     );
   }

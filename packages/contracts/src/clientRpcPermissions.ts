@@ -86,6 +86,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverPrepareTriage]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksUpsert]: AuthOrchestrationOperateScope,
   [WS_METHODS.todosSave]: AuthOrchestrationOperateScope,
+  // Connecting Google Calendar saves a credential on the server, as an MCP sign-in does.
+  [WS_METHODS.todosCalendarConnect]: AuthProvidersManageScope,
+  [WS_METHODS.todosCalendarComplete]: AuthProvidersManageScope,
+  [WS_METHODS.todosCalendarDisconnect]: AuthProvidersManageScope,
+  [WS_METHODS.todosCalendarShow]: AuthProvidersManageScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

@@ -94,6 +94,14 @@ export const cardsIn = (todos: ReadonlyArray<Todo>, state: TodoState) =>
     return parent === null || (parent.state !== state && !isClosed(state));
   });
 
+/** A step in Today lives inside its parent if both are in Today. Pin the card, not a second copy. */
+export function activeTodayCard(todos: ReadonlyArray<Todo>) {
+  const active = todos.find((todo) => todo.doing && todo.state === "today");
+  if (!active) return null;
+  const parent = parentOf(todos, active);
+  return parent?.state === "today" ? parent : active;
+}
+
 export const newestFirst = (todos: ReadonlyArray<Todo>) =>
   todos.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
@@ -201,24 +209,26 @@ export const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? url : null
 
 /** What a move changes, so it can be put back: the todo and each of its subtasks. */
 export type TodoSnapshot = ReadonlyArray<
-  Pick<Todo, "id" | "state" | "doing" | "rank" | "waitingOn">
+  Pick<Todo, "id" | "state" | "doing" | "rank" | "waitingOn" | "plannedAt">
 >;
 
 export const snapshotOf = (todos: ReadonlyArray<Todo>, todo: Todo): TodoSnapshot =>
-  [todo, ...subtasksOf(todos, todo)].map(({ id, state, doing, rank, waitingOn }) => ({
+  [todo, ...subtasksOf(todos, todo)].map(({ id, state, doing, rank, waitingOn, plannedAt }) => ({
     id,
     state,
     doing,
     rank,
     waitingOn,
+    plannedAt: plannedAt ?? null,
   }));
 
 /** The saves that put a snapshot back, parent first so its subtasks land after it moves. */
 export const restoreInputs = (snapshot: TodoSnapshot): ReadonlyArray<TodoSaveInput> =>
-  snapshot.map(({ id, state, doing, rank, waitingOn }) => ({
+  snapshot.map(({ id, state, doing, rank, waitingOn, plannedAt }) => ({
     id,
     state,
     rank,
     waitingOn,
+    plannedAt: plannedAt ?? null,
     ...(doing ? { doing } : {}),
   }));

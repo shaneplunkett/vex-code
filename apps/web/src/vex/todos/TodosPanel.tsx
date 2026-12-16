@@ -9,12 +9,19 @@ import { Button } from "~/components/ui/button";
 import { useEnvironmentQuery } from "~/state/query";
 
 import { CountBadge, QuickAdd, SpaceFilterToggle, StateDot, TodoNumber } from "./TodoBits";
+import {
+  CalendarAgenda,
+  PlaceTask,
+  PlanDays,
+  TodoCalendarControl,
+  useDayPlan,
+} from "./TodoCalendar";
 import { ParentHeader, ROW_RULES, TodayCard } from "./TodoCards";
 import { cn } from "~/lib/utils";
 import { TodoDetail } from "./TodoDetail";
 import { TodoSection } from "./TodosList";
 import { useTodoActions } from "./todoActions";
-import { SortableTodos } from "./todoDnd";
+import { SortableItem, SortableTodos } from "./todoDnd";
 import { useTodosEnvironment } from "./todoEnvironment";
 import { handleTodoKeys } from "./todoKeys";
 import { TodoKeysSheet } from "./TodoKeysSheet";
@@ -39,6 +46,7 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
   } | null>(null);
   const actions = useTodoActions(environmentId, query.data?.todos ?? []);
   const todos = actions.view(filterSpace(query.data?.todos ?? [], space));
+  const plan = useDayPlan(environmentId, todos);
   const nudge = useTodoNudge(todos, actions);
   const [keysOpen, setKeysOpen] = useState(false);
 
@@ -83,6 +91,7 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
   }
 
   const today = cardsIn(todos, "today");
+  const { pinned, anytime: remaining } = plan;
   const landing = space === "all" ? "personal" : space;
   const card = {
     todos,
@@ -90,29 +99,32 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
     canEdit,
     actions,
     onOpen,
-    nudge,
   };
   const fullBoard = (
     <Button
       size="xs"
       variant="ghost"
+      aria-label={gt`Open the full board`}
       render={<Link to="/todos" />}
       onClick={() => pick(environmentId)}
     >
-      <T>Open the full board</T>
+      <span className="hidden @min-[460px]:inline">
+        <T>Open the full board</T>
+      </span>
       <ArrowRightIcon />
     </Button>
   );
 
   return (
     <div
-      className="flex flex-col gap-4 px-4 pt-3 pb-8"
+      className="@container flex flex-col gap-4 px-4 pt-3 pb-8"
       onKeyDown={(event) => handleTodoKeys(event, { ...keys, onClose: null })}
     >
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <SpaceFilterToggle value={space} onChange={setSpace} />
           <span className="flex items-center gap-1">
+            <TodoCalendarControl environmentId={environmentId} />
             {fullBoard}
             <TodoKeysSheet open={keysOpen} onOpenChange={setKeysOpen} />
           </span>
@@ -127,18 +139,53 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
         />
       </div>
       <section className="flex flex-col gap-1">
-        <h2 className="flex h-8 items-center gap-2 text-sm font-semibold">
-          <StateDot state="today" />
-          <T context="todo list column">Today</T>
-          <CountBadge count={today.length} />
-        </h2>
-        {today.length === 0 ? (
+        {plan.visible ? (
+          <PlanDays plan={plan} count={today.length - plan.following.placed.length} />
+        ) : (
+          <h2 className="flex h-8 items-center gap-2 text-sm font-semibold">
+            <StateDot state="today" />
+            <T context="todo list column">Today</T>
+            <CountBadge count={today.length} />
+          </h2>
+        )}
+        {pinned && !plan.nextDay ? (
+          <ul>
+            <SortableItem id={pinned.id} disabled>
+              {(drag) => (
+                <TodayCard {...card} todo={pinned} selected={false} shape="row" drag={drag} />
+              )}
+            </SortableItem>
+          </ul>
+        ) : null}
+        <CalendarAgenda
+          plan={plan}
+          canEdit={canEdit}
+          actions={actions}
+          landing={landing}
+          renderCard={(todo) => (
+            <SortableItem key={todo.id} id={todo.id} disabled>
+              {(drag) => (
+                <TodayCard
+                  {...card}
+                  todo={todo}
+                  selected={false}
+                  shape="row"
+                  drag={drag}
+                  placement={
+                    canEdit ? <PlaceTask plan={plan} todo={todo} actions={actions} /> : null
+                  }
+                />
+              )}
+            </SortableItem>
+          )}
+        />
+        {today.length === 0 && !plan.ready ? (
           <p className="rounded-lg border border-dashed border-foreground/15 px-3 py-6 text-center text-xs text-balance text-muted-foreground">
-            <T>Nothing for today yet. Press T on an Inbox todo, or pick one on the board.</T>
+            <T>No todos planned.</T>
           </p>
         ) : (
           <SortableTodos
-            items={today}
+            items={remaining}
             todos={todos}
             disabled={!canEdit}
             className={cn("-mx-3 flex flex-col sm:mx-0", ROW_RULES)}
@@ -146,6 +193,12 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
             renderItem={(todo, drag, grouped) => (
               <TodayCard
                 {...card}
+                placement={
+                  canEdit && plan.ready ? (
+                    <PlaceTask plan={plan} todo={todo} actions={actions} />
+                  ) : null
+                }
+                nudge={nudge}
                 todo={todo}
                 shape="row"
                 nested={grouped}
@@ -164,6 +217,7 @@ function PanelContent({ environmentId }: { readonly environmentId: EnvironmentId
       </section>
       <TodoSection
         {...card}
+        nudge={nudge}
         landing={landing}
         openId={null}
         title={<T context="todo list column">Inbox</T>}

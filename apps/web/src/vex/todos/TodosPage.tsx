@@ -23,6 +23,7 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useEnvironmentQuery } from "~/state/query";
 
 import { CountBadge, QuickAdd, SpaceFilterToggle, TodoNumber } from "./TodoBits";
+import { TodoCalendarControl } from "./TodoCalendar";
 import { TodoDetail } from "./TodoDetail";
 import { TodosBoard } from "./TodosBoard";
 import { TodosInbox, TodosLater } from "./TodosList";
@@ -321,6 +322,7 @@ export function TodosPage() {
               </SelectPopup>
             </Select>
           ) : null}
+          {environmentId === null ? null : <TodoCalendarControl environmentId={environmentId} />}
           <SpaceFilterToggle value={space} onChange={setSpace} />
         </WorkspacePageHeader>
 

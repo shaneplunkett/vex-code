@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProjectId, TodoId } from "@t3tools/contracts";
@@ -8,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as Todos from "./todos.ts";
 
@@ -53,6 +55,29 @@ it.effect("a todo file from the first build opens with its rows and gains the ne
       assert.strictEqual(kept.projectId, projectId);
       const cleared = yield* todos.save({ id, projectId: null }, "user");
       assert.strictEqual(cleared.projectId, null);
-    }).pipe(Effect.provide(Todos.layer.pipe(Layer.provide(config))));
-  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+
+      assert.strictEqual(old?.plannedAt, null);
+      const plannedAt = "2026-01-02T09:15:00+11:00";
+      const placed = yield* todos.save({ id, plannedAt }, "agent");
+      assert.strictEqual(placed.state, "today");
+      yield* todos.save({ id, title: placed.title }, "user");
+      assert.strictEqual((yield* todos.get(id)).todo.plannedAt, plannedAt);
+      assert.strictEqual((yield* todos.save({ id, plannedAt: null }, "user")).state, "today");
+      assert.strictEqual((yield* todos.get(id)).todo.plannedAt, null);
+      yield* todos.save({ id, plannedAt }, "user");
+      assert.strictEqual((yield* todos.save({ id, state: "done" }, "user")).plannedAt, null);
+
+      // The calendar's choices go in the same file without touching its todos.
+      const calendar = yield* Todos.TodoCalendar;
+      yield* calendar.show("team@group.calendar.google.com", false);
+      assert.deepStrictEqual(
+        (yield* todos.list()).map((todo) => todo.title),
+        ["Renew the lease"],
+      );
+    }).pipe(
+      Effect.provide(
+        Todos.layer.pipe(Layer.provide(ServerSecretStore.layer), Layer.provide(config)),
+      ),
+    );
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)), Effect.scoped),
 );

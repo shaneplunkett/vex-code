@@ -344,7 +344,23 @@ import {
   WorkspaceEnvironmentRequestError,
   WorkspaceEnvironmentStatus,
 } from "./workspaceEnvironment.ts";
-import { TodoListInput, TodoListResult, TodoRequestError, TodoSaveInput, Todo } from "./todo.ts";
+import {
+  TodoCalendarCompleteInput,
+  TodoCalendarConnectInput,
+  TodoCalendarConnectResult,
+  TodoCalendarDisconnectInput,
+  TodoCalendarEventsInput,
+  TodoCalendarEventsResult,
+  TodoCalendarRequestError,
+  TodoCalendarShowInput,
+  TodoCalendarStatus,
+  TodoCalendarStatusInput,
+  TodoListInput,
+  TodoListResult,
+  TodoRequestError,
+  TodoSaveInput,
+  Todo,
+} from "./todo.ts";
 import {
   TerminalAttachInput,
   TerminalObserveInput,
@@ -543,6 +559,12 @@ export const WS_METHODS = {
   // Todo list methods
   todosSubscribe: "todos.subscribe",
   todosSave: "todos.save",
+  todosCalendarStatus: "todos.calendar.status",
+  todosCalendarConnect: "todos.calendar.connect",
+  todosCalendarComplete: "todos.calendar.complete",
+  todosCalendarDisconnect: "todos.calendar.disconnect",
+  todosCalendarShow: "todos.calendar.show",
+  todosCalendarEvents: "todos.calendar.events",
 
   shellOpenInEditor: "shell.openInEditor",
 
@@ -1845,6 +1867,42 @@ const WsTodosSaveRpc = Rpc.make(WS_METHODS.todosSave, {
   error: Schema.Union([TodoRequestError, EnvironmentAuthorizationError]),
 });
 
+const WsTodosCalendarStatusRpc = Rpc.make(WS_METHODS.todosCalendarStatus, {
+  payload: TodoCalendarStatusInput,
+  success: TodoCalendarStatus,
+  error: Schema.Union([TodoCalendarRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsTodosCalendarConnectRpc = Rpc.make(WS_METHODS.todosCalendarConnect, {
+  payload: TodoCalendarConnectInput,
+  success: TodoCalendarConnectResult,
+  error: Schema.Union([TodoCalendarRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsTodosCalendarCompleteRpc = Rpc.make(WS_METHODS.todosCalendarComplete, {
+  payload: TodoCalendarCompleteInput,
+  success: TodoCalendarStatus,
+  error: Schema.Union([TodoCalendarRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsTodosCalendarDisconnectRpc = Rpc.make(WS_METHODS.todosCalendarDisconnect, {
+  payload: TodoCalendarDisconnectInput,
+  success: TodoCalendarStatus,
+  error: Schema.Union([TodoCalendarRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsTodosCalendarShowRpc = Rpc.make(WS_METHODS.todosCalendarShow, {
+  payload: TodoCalendarShowInput,
+  success: TodoCalendarStatus,
+  error: Schema.Union([TodoCalendarRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsTodosCalendarEventsRpc = Rpc.make(WS_METHODS.todosCalendarEvents, {
+  payload: TodoCalendarEventsInput,
+  success: TodoCalendarEventsResult,
+  error: Schema.Union([TodoCalendarRequestError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
   payload: ProjectMutation,
   success: Project,
@@ -2917,6 +2975,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkspaceEnvironmentRevokeRpc,
   WsTodosSubscribeRpc,
   WsTodosSaveRpc,
+  WsTodosCalendarStatusRpc,
+  WsTodosCalendarConnectRpc,
+  WsTodosCalendarCompleteRpc,
+  WsTodosCalendarDisconnectRpc,
+  WsTodosCalendarShowRpc,
+  WsTodosCalendarEventsRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,
   WsWorkspaceListFoldersRpc,

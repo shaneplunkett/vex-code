@@ -1401,6 +1401,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),
         Layer.mock(WorkspaceEnvironment.WorkspaceEnvironment)({}),
         Layer.mock(Todos.Todos)({}),
+        Layer.mock(Todos.TodoCalendar)({}),
         Layer.mock(WorkspaceEntries.WorkspaceEntries)({
           list: () =>
             Effect.succeed({

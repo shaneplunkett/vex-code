@@ -23,6 +23,9 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";
+import * as TodoCalendar from "./todoCalendar.ts";
+
+export { TodoCalendar } from "./todoCalendar.ts";
 
 const MOVE_LIMIT = 20;
 const ACTIVITY_LIMIT = 200;
@@ -112,6 +115,7 @@ const TodoRow = Schema.Struct({
   space: Todo.fields.space,
   notes: Todo.fields.notes,
   due: Todo.fields.due,
+  planned_at: Schema.NullOr(Schema.String),
   waiting_on: Todo.fields.waitingOn,
   doing: Schema.Number,
   parent_id: Todo.fields.parentId,
@@ -136,6 +140,7 @@ const rowToTodo = (row: typeof TodoRow.Type): Todo => ({
   space: row.space,
   notes: row.notes,
   due: row.due,
+  plannedAt: row.planned_at,
   waitingOn: row.waiting_on,
   doing: row.doing === 1,
   parentId: row.parent_id,
@@ -168,6 +173,7 @@ const make = Effect.gen(function* () {
               space TEXT NOT NULL,
               notes TEXT NOT NULL,
               due TEXT,
+              planned_at TEXT,
               waiting_on TEXT,
               doing INTEGER NOT NULL,
               parent_id TEXT,
@@ -186,6 +192,9 @@ const make = Effect.gen(function* () {
               (column) => column.name,
             ),
           );
+          if (!columns.has("planned_at")) {
+            yield* sql`ALTER TABLE todos ADD COLUMN planned_at TEXT`;
+          }
           if (!columns.has("parent_id")) {
             yield* sql`ALTER TABLE todos ADD COLUMN parent_id TEXT`;
           }
@@ -235,6 +244,7 @@ const make = Effect.gen(function* () {
       space: todo.space,
       notes: todo.notes,
       due: todo.due,
+      planned_at: todo.plannedAt ?? null,
       waiting_on: todo.waitingOn,
       doing: todo.doing ? 1 : 0,
       parent_id: todo.parentId,
@@ -248,11 +258,11 @@ const make = Effect.gen(function* () {
     });
     yield* sql`
       INSERT INTO todos (
-        todo_id, title, state, space, notes, due, waiting_on, doing,
+        todo_id, title, state, space, notes, due, planned_at, waiting_on, doing,
         parent_id, links_json, sort_rank, project_id, added_by, activity_json, created_at,
         updated_at
       ) VALUES (
-        ${row.todo_id}, ${row.title}, ${row.state}, ${row.space}, ${row.notes}, ${row.due},
+        ${row.todo_id}, ${row.title}, ${row.state}, ${row.space}, ${row.notes}, ${row.due}, ${row.planned_at},
         ${row.waiting_on}, ${row.doing}, ${row.parent_id}, ${row.links_json}, ${row.sort_rank},
         ${row.project_id}, ${row.added_by}, ${row.activity_json}, ${row.created_at}, ${row.updated_at}
       )
@@ -262,6 +272,7 @@ const make = Effect.gen(function* () {
         space = excluded.space,
         notes = excluded.notes,
         due = excluded.due,
+        planned_at = excluded.planned_at,
         waiting_on = excluded.waiting_on,
         doing = excluded.doing,
         parent_id = excluded.parent_id,
@@ -357,7 +368,7 @@ const make = Effect.gen(function* () {
           // Working on a todo puts it in Today, and leaving Today stops the work.
           // A new subtask starts beside its parent, so it shows inside the parent's card.
           const state =
-            input.doing === true
+            input.doing === true || input.plannedAt != null
               ? "today"
               : (input.state ??
                 existing?.state ??
@@ -371,6 +382,12 @@ const make = Effect.gen(function* () {
             space: parent?.space ?? input.space ?? existing?.space ?? "personal",
             notes: input.notes ?? existing?.notes ?? "",
             due: input.due === undefined ? (existing?.due ?? null) : input.due,
+            plannedAt:
+              state !== "today" || parent?.state === "today"
+                ? null
+                : input.plannedAt === undefined
+                  ? (existing?.plannedAt ?? null)
+                  : input.plannedAt,
             waitingOn:
               input.waitingOn === undefined ? (existing?.waitingOn ?? null) : input.waitingOn,
             doing: state === "today" && (input.doing ?? existing?.doing ?? false),
@@ -413,11 +430,14 @@ const make = Effect.gen(function* () {
                 moved &&
                 !isClosed(child.state) &&
                 (isClosed(state) || (child.state === existing.state && !isClosed(existing.state)));
-              if (!follows && child.space === next.space) continue;
+              const joined =
+                state === "today" && child.state === "today" && child.plannedAt != null;
+              if (!follows && !joined && child.space === next.space) continue;
               yield* write({
                 ...child,
                 space: next.space,
                 state: follows ? state : child.state,
+                plannedAt: follows || joined ? null : (child.plannedAt ?? null),
                 doing: child.doing && (follows ? state : child.state) === "today",
                 activity: follows
                   ? trimActivity([...child.activity, { at: now, by, to: state }])
@@ -451,10 +471,17 @@ const layerDatabase = Layer.unwrap(
   }),
 );
 
-export const layer = Layer.effect(Todos, make).pipe(Layer.provide(layerDatabase));
+/** The calendar keeps which calendars are shown in the same file. */
+export const layer = Layer.mergeAll(Layer.effect(Todos, make), TodoCalendar.layer).pipe(
+  Layer.provide(layerDatabase),
+);
 
 /** The WebSocket handlers for the todo RPCs. The service's messages are safe to send. */
-export const rpcHandlers = (todos: Todos["Service"]) => ({
+export const rpcHandlers = (
+  todos: Todos["Service"],
+  calendar: TodoCalendar.TodoCalendar["Service"],
+) => ({
+  ...TodoCalendar.rpcHandlers(calendar),
   [WS_METHODS.todosSubscribe]: (_input: TodoListInput) =>
     todos
       .subscribe()

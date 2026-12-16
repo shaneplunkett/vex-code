@@ -23,13 +23,33 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "packages/contracts/src/rpc.ts",
-    expects: ["WsTodosSubscribeRpc,", "WsTodosSaveRpc,"],
-    why: "both RPCs are in the WebSocket group",
+    expects: [
+      "WsTodosSubscribeRpc,",
+      "WsTodosSaveRpc,",
+      "WsTodosCalendarStatusRpc,",
+      "WsTodosCalendarConnectRpc,",
+      "WsTodosCalendarCompleteRpc,",
+      "WsTodosCalendarDisconnectRpc,",
+      "WsTodosCalendarShowRpc,",
+      "WsTodosCalendarEventsRpc,",
+    ],
+    why: "the todo and calendar RPCs are in the WebSocket group",
   },
   {
     file: "packages/contracts/src/clientRpcPermissions.ts",
-    expects: ["[WS_METHODS.todosSave]"],
-    why: "the page disables editing for read-only sessions",
+    expects: [
+      "[WS_METHODS.todosSave]",
+      "[WS_METHODS.todosCalendarConnect]",
+      "[WS_METHODS.todosCalendarComplete]",
+      "[WS_METHODS.todosCalendarDisconnect]",
+      "[WS_METHODS.todosCalendarShow]",
+    ],
+    why: "the page disables editing and calendar connecting for read-only sessions",
+  },
+  {
+    file: "apps/server/src/auth/RpcAuthorization.ts",
+    expects: ["[WS_METHODS.todosCalendarStatus]", "[WS_METHODS.todosCalendarEvents]"],
+    why: "reading the calendar needs the same scope as reading the todos",
   },
   {
     file: "packages/client-runtime/src/rpc/client.ts",
@@ -43,8 +63,8 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "apps/server/src/ws.ts",
-    expects: ["Todos.rpcHandlers("],
-    why: "subscribe and save RPCs",
+    expects: ["yield* Todos.TodoCalendar;", "Todos.rpcHandlers(todos, todoCalendar)"],
+    why: "the todo and calendar RPCs",
   },
   {
     file: "apps/server/src/mcp/McpHttpServer.ts",
