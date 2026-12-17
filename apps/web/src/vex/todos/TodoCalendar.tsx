@@ -144,6 +144,7 @@ function ClientDialog({
  */
 export function TodoCalendarControl({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
+  const m = useMessages();
   const status = useEnvironmentQuery(calendarStatus({ environmentId, input: {} })).data;
   const canManage = useAtomValue(connectCalendar.permissionAtom(environmentId));
   const connect = useAtomCommand(connectCalendar, { reportFailure: false });
@@ -159,13 +160,13 @@ export function TodoCalendarControl({ environmentId }: { readonly environmentId:
       const result = await connect({ environmentId, input: client.current ?? {} });
       client.current = null;
       return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
+        ? { ok: false, message: formatEnvironmentQueryError(result.cause, m) }
         : { ok: true, value: result.value.authorizationUrl };
     },
     complete: async (callbackUrl) => {
       const result = await complete({ environmentId, input: { callbackUrl } });
       return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
+        ? { ok: false, message: formatEnvironmentQueryError(result.cause, m) }
         : { ok: true, value: result.value };
     },
   });

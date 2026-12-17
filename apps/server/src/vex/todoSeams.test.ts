@@ -63,7 +63,7 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "apps/server/src/ws.ts",
-    expects: ["yield* Todos.TodoCalendar;", "Todos.rpcHandlers(todos, todoCalendar)"],
+    expects: ["yield* TodoCalendar.TodoCalendar;", "Todos.rpcHandlers(todos, todoCalendar)"],
     why: "the todo and calendar RPCs",
   },
   {

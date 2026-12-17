@@ -30,12 +30,12 @@ const SEAMS: ReadonlyArray<{
     why: "without the layer the turn hook silently falls back to a no-op",
   },
   {
-    file: "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    file: "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts",
     expects: ["withWorkspaceEnvironment("],
     why: "Claude query env",
   },
   {
-    file: "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
+    file: "apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts",
     expects: ["codexWorkspaceEnvironmentConfig("],
     why: "Codex per-thread shell environment config",
   },
