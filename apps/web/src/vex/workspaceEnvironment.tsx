@@ -13,11 +13,11 @@ import { ShieldAlertIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { ComposerBannerStackItem } from "../components/chat/ComposerBannerStack";
-import { useSettingsScope } from "../components/settings/SettingsScopeContext";
 import { SettingsRow, SettingsSection } from "../components/settings/settingsLayout";
 import { Button } from "../components/ui/button";
 import { connectionAtomRuntime } from "../connection/runtime";
 import type { MessageResolver } from "../i18n/messages";
+import type { SidebarProjectGroupMember } from "../sidebarProjectGrouping";
 import { useEnvironmentQuery } from "../state/query";
 import { environmentThreadShells } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -173,9 +173,11 @@ function WorkspaceEnvironmentRow(props: {
 }
 
 /** Allow and revoke for each checkout of the project that has an `.envrc`, and nothing otherwise. */
-export function WorkspaceEnvironmentSettings() {
-  const { scope } = useSettingsScope();
-  const members = scope.kind === "project" || scope.kind === "checkout" ? scope.members : [];
+export function WorkspaceEnvironmentSettings({
+  members,
+}: {
+  members: ReadonlyArray<SidebarProjectGroupMember>;
+}) {
   return members.map((member) => (
     <WorkspaceEnvironmentRow
       key={member.physicalProjectKey}

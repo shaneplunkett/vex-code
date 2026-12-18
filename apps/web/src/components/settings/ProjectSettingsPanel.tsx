@@ -713,7 +713,7 @@ function ProjectDetail({
           ) : null}
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
-        <WorkspaceEnvironmentSettings />
+        <WorkspaceEnvironmentSettings members={group.memberProjects} />
         <ProjectActionsSettings />
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />
