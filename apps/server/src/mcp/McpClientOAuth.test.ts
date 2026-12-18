@@ -29,12 +29,13 @@ const oauthServer = (
   options: {
     readonly tokenEndpointBase?: string;
     readonly authorizationServer?: string;
+    readonly resource?: string;
     readonly issuer?: string;
     readonly basicOnly?: boolean;
     readonly tokenError?: string;
     /** Where the metadata lives: the usual well-knowns, only under an issuer's path (OpenID
      * Connect), or only in the challenge to an unauthenticated request. */
-    readonly discovery?: "standard" | "oidc-appended" | "challenge";
+    readonly discovery?: "standard" | "oidc-appended" | "challenge" | "root";
     /** Metadata past the size T3 reads. */
     readonly oversizedMetadata?: boolean;
   } = {},
@@ -69,10 +70,13 @@ const oauthServer = (
               const issuer =
                 options.issuer ?? (discovery === "oidc-appended" ? `${base}/tenant` : base);
               const resourceDocument = {
-                resource: `${base}/mcp`,
+                resource: new URL(options.resource ?? "/mcp", base).href,
                 authorization_servers: [options.authorizationServer ?? issuer],
               };
               if (path.startsWith("/.well-known/oauth-protected-resource")) {
+                if (discovery === "root" && path !== "/.well-known/oauth-protected-resource") {
+                  return json(404, {});
+                }
                 return discovery === "challenge" ? json(404, {}) : json(200, resourceDocument);
               }
               if (discovery === "challenge" && path === "/prm") return json(200, resourceDocument);
@@ -492,6 +496,28 @@ it.effect("finds metadata under an issuer's path and in a sign-in challenge", ()
       };
       assert.strictEqual(yield* oauth.status(server), "signedOut", discovery);
     }
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("accepts origin-wide metadata only at the root for the same server's /mcp", () =>
+  Effect.gen(function* () {
+    const oauth = yield* McpClientOAuth.McpClientOAuth;
+    const server = (url: string): ResolvedMcpServer => ({
+      name: "root-metadata",
+      transport: { type: "http", url, headers: [] },
+    });
+    const root = yield* oauthServer({ discovery: "root", resource: "/" });
+    assert.strictEqual(yield* oauth.status(server(root.url)), "signedOut");
+    const { authorizationUrl } = yield* oauth.start(server(root.url));
+    assert.strictEqual(new URL(authorizationUrl).searchParams.get("resource"), root.url);
+    assert.strictEqual(yield* oauth.status(server(`${root.base}/tenant/mcp`)), "noSignIn");
+
+    for (const resource of ["/other", root.base]) {
+      const other = yield* oauthServer({ discovery: "root", resource });
+      assert.strictEqual(yield* oauth.status(server(other.url)), "noSignIn");
+    }
+    const scoped = yield* oauthServer({ resource: "/" });
+    assert.strictEqual(yield* oauth.status(server(scoped.url)), "noSignIn");
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 

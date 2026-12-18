@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { isMcpRootResource } from "../vex/mcpRootResource.ts";
 import { parseCredentialDestination } from "./mcpUpstreamDestination.ts";
 
 /** Safe to show: never carries a URL with a code, a token or a secret. */
@@ -365,13 +366,17 @@ const make = Effect.gen(function* () {
     const resource = parseCredentialDestination(url);
     if (resource === undefined) return null;
     const resourcePath = resource.pathname === "/" ? "" : resource.pathname;
-    const protectedResource =
-      (yield* metadata(`${resource.origin}/.well-known/oauth-protected-resource${resourcePath}`)) ??
-      (yield* metadata(`${resource.origin}/.well-known/oauth-protected-resource`)) ??
-      (yield* challengedMetadata(resource));
+    const wellKnown = `${resource.origin}/.well-known/oauth-protected-resource`;
+    const scoped = yield* metadata(`${wellKnown}${resourcePath}`);
+    const root = scoped === undefined ? yield* metadata(wellKnown) : undefined;
+    const protectedResource = scoped ?? root ?? (yield* challengedMetadata(resource));
     // A resource document naming another resource describes some other server (RFC 9728 §3.3).
     const named = stringOf(protectedResource?.resource);
-    if (named !== undefined && !sameIdentifier(named, url)) {
+    if (
+      named !== undefined &&
+      !sameIdentifier(named, url) &&
+      !isMcpRootResource(resource, root?.resource)
+    ) {
       discovered.set(url, { at: now, value: null });
       return null;
     }
