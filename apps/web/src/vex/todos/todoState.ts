@@ -2,13 +2,13 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  WS_METHODS,
   type Todo,
   type TodoLink,
   type TodoSaveInput,
   type TodoState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/todo";
 import { msg } from "gt-react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";

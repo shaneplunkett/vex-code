@@ -17,8 +17,8 @@ const SEAMS: ReadonlyArray<{
   readonly why: string;
 }> = [
   {
-    file: "packages/contracts/src/index.ts",
-    expects: ['export * from "./todo.ts";'],
+    file: "packages/contracts/package.json",
+    expects: ['"./todo": "./src/todo.ts"'],
     why: "todo wire shapes are exported",
   },
   {
@@ -83,7 +83,7 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "apps/web/src/components/sidebar/mainAppLocation.ts",
-    expects: ["issues|workflows|todos)"],
+    expects: ["issues|workflows|todos|wrapped)"],
     why: "the sidebar treats Todos as a utility page",
   },
   {

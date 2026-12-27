@@ -1,4 +1,4 @@
-import type { Todo, TodoState } from "@t3tools/contracts";
+import type { Todo, TodoState } from "@t3tools/contracts/todo";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   BotIcon,

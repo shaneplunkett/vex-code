@@ -1,16 +1,17 @@
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
-  OrchestratorMcpFailure,
   Todo,
   TodoId,
   TodoSaveInput,
   TodoCalendarEvent,
   TodoCalendarEventsInput,
   TodoCalendarEventsResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/todo";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";

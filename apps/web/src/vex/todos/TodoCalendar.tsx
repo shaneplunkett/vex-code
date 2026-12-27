@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, Todo, TodoCalendarEvent, TodoSpace } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { Todo, TodoCalendarEvent, TodoSpace } from "@t3tools/contracts/todo";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowDownIcon, CalendarIcon, ClockIcon, PlusIcon } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";

@@ -1,4 +1,5 @@
-import type { EnvironmentId, Todo, TodoSaveInput, TodoState } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { Todo, TodoSaveInput, TodoState } from "@t3tools/contracts/todo";
 import { useMessages } from "gt-react";
 import { useState } from "react";
 

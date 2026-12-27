@@ -1,4 +1,4 @@
-import type { Todo, TodoState } from "@t3tools/contracts";
+import type { Todo, TodoState } from "@t3tools/contracts/todo";
 import { T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,

@@ -1,4 +1,4 @@
-import type { TodoSpace } from "@t3tools/contracts";
+import type { TodoSpace } from "@t3tools/contracts/todo";
 import * as Schema from "effect/Schema";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";

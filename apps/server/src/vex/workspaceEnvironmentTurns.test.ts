@@ -1,19 +1,23 @@
+import { type ProviderSessionId } from "@t3tools/contracts/baseSchemas";
 import {
-  DEFAULT_SERVER_SETTINGS,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
-  type ProviderSessionId,
-  type WorkspaceEnvironmentStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { type WorkspaceEnvironmentStatus } from "@t3tools/contracts/workspaceEnvironment";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
+import {
+  runtimePolicyEnvironment,
+  type ProviderAdapterRuntimePolicy,
+} from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -120,11 +124,14 @@ const layerFor = (world: World) =>
     ),
   );
 
-const prepareFor = (message: { readonly createdBy: string; readonly creationSource: string }) =>
+const prepareFor = (
+  message: { readonly createdBy: string; readonly creationSource: string },
+  runtimePolicy = policy,
+) =>
   Effect.gen(function* () {
     const turns = yield* WorkspaceEnvironmentTurns.WorkspaceEnvironmentTurns;
     return yield* turns.prepare({
-      policy,
+      policy: runtimePolicy,
       run,
       message: message as never,
       attemptId: "attempt-1" as never,
@@ -144,8 +151,32 @@ describe("WorkspaceEnvironmentTurns", () => {
       const world = makeWorld();
       world.instanceEnvironment = [{ name: "API_URL", value: "https://prod" }];
       const prepared = yield* turnWith(world);
-      expect(prepared.environment).toEqual({ PATH: "/flake/bin" });
+      expect(prepared.direnv).toEqual({ PATH: "/flake/bin" });
       expect(world.notices).toEqual([]);
+    }),
+  );
+
+  it.effect("keeps account credentials separate from the project environment", () =>
+    Effect.gen(function* () {
+      const world = makeWorld();
+      world.environment = { PATH: "/flake/bin", GH_TOKEN: null };
+      const account = { GH_TOKEN: Redacted.make("repository-token", { label: "work" }) };
+      const prepared = yield* prepareFor(
+        { createdBy: "user", creationSource: "web" },
+        { ...policy, environment: account },
+      ).pipe(Effect.provide(layerFor(world)));
+      expect(runtimePolicyEnvironment(prepared)).toEqual({ GH_TOKEN: "repository-token" });
+      expect(prepared.environment?.GH_TOKEN?.label).toBe("work");
+      expect(prepared.direnv).toEqual({ PATH: "/flake/bin" });
+
+      world.driver = "githubCopilot";
+      world.environment = {
+        PATH: "/flake/bin",
+        GH_TOKEN: "other",
+        COPILOT_HOME: "/other",
+        GITHUB_TOKEN: "other",
+      };
+      expect((yield* turnWith(world)).direnv).toEqual({ PATH: "/flake/bin" });
     }),
   );
 
@@ -168,7 +199,7 @@ describe("WorkspaceEnvironmentTurns", () => {
         world.environment = { PATH: "/new-flake/bin" };
         const prepared = yield* prepare;
         expect(world.detached).toEqual([providerSessionId]);
-        expect(prepared.environment).toEqual({ PATH: "/new-flake/bin" });
+        expect(prepared.direnv).toEqual({ PATH: "/new-flake/bin" });
       }).pipe(Effect.provide(layerFor(world)));
     }),
   );
@@ -185,20 +216,20 @@ describe("WorkspaceEnvironmentTurns", () => {
         // The wake's turn is already running in this process.
         const wake = yield* prepareWake;
         expect(world.detached).toEqual([]);
-        expect(wake.environment).toEqual(opened);
+        expect(wake.direnv).toEqual(opened);
         expect(world.notices).toHaveLength(1);
 
         // Closing the process would kill the background work.
         world.backgroundWork = true;
         const steer = yield* prepare;
         expect(world.detached).toEqual([]);
-        expect(steer.environment).toEqual(opened);
+        expect(steer.direnv).toEqual(opened);
         expect(world.notices).toHaveLength(1);
 
         world.backgroundWork = false;
         const quiet = yield* prepare;
         expect(world.detached).toEqual([providerSessionId]);
-        expect(quiet.environment).toEqual({ PATH: "/new-flake/bin" });
+        expect(quiet.direnv).toEqual({ PATH: "/new-flake/bin" });
         expect(world.notices).toHaveLength(2);
       }).pipe(Effect.provide(layerFor(world)));
     }),
@@ -211,7 +242,7 @@ describe("WorkspaceEnvironmentTurns", () => {
       yield* Effect.gen(function* () {
         const prepared = yield* prepare;
         yield* prepare;
-        expect(prepared.environment).toBeUndefined();
+        expect(prepared.direnv).toBeUndefined();
         expect(world.notices).toHaveLength(1);
         expect(world.notices[0]).toContain("blocked");
 
@@ -230,7 +261,7 @@ describe("WorkspaceEnvironmentTurns", () => {
       world.driver = "cursor";
       world.sharedSessions = false;
       const prepared = yield* turnWith(world);
-      expect(prepared.environment).toBeUndefined();
+      expect(prepared.direnv).toBeUndefined();
       expect(world.notices).toHaveLength(1);
       expect(world.notices[0]).toContain("Cursor");
     }),
@@ -241,12 +272,12 @@ describe("WorkspaceEnvironmentTurns", () => {
       const v1 = makeWorld();
       v1.driver = "opencode";
       v1.sharedSessions = false;
-      expect((yield* turnWith(v1)).environment).toEqual(v1.environment);
+      expect((yield* turnWith(v1)).direnv).toEqual(v1.environment);
 
       const v2 = makeWorld();
       v2.driver = "opencode";
       v2.sharedSessions = true;
-      expect((yield* turnWith(v2)).environment).toBeUndefined();
+      expect((yield* turnWith(v2)).direnv).toBeUndefined();
     }),
   );
 });

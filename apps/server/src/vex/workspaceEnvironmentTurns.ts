@@ -1,14 +1,16 @@
 import type {
   NodeId,
+  ProviderSessionId,
+  ProviderThreadId,
+  RunAttemptId,
+} from "@t3tools/contracts/baseSchemas";
+import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-  ProviderSessionId,
-  ProviderThreadId,
-  RunAttemptId,
-  WorkspaceEnvironmentStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { WorkspaceEnvironmentStatus } from "@t3tools/contracts/workspaceEnvironment";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -111,10 +113,12 @@ function isProviderWake(message: WorkspaceEnvironmentTurnInput["message"]): bool
   return message.createdBy === "agent" && message.creationSource === "provider";
 }
 
-function withEnvironment(policy: RuntimePolicy, environment: WorkspaceEnvironmentDiff) {
+function withEnvironment(policy: RuntimePolicy, diff: WorkspaceEnvironmentDiff) {
+  // The repository login wins even when a live session keeps an older .envrc.
+  const environment = withoutNames(diff, new Set(Object.keys(policy.environment ?? {})));
   return Object.keys(environment).length === 0
     ? policy
-    : ProviderAdapterRuntimePolicy.make({ ...policy, environment });
+    : ProviderAdapterRuntimePolicy.make({ ...policy, direnv: environment });
 }
 
 const make = Effect.fn("WorkspaceEnvironmentTurns.make")(function* () {
@@ -212,9 +216,14 @@ const make = Effect.fn("WorkspaceEnvironmentTurns.make")(function* () {
         if (notice !== undefined) yield* postNotice(input, notice);
       }
 
-      const environment = supported
-        ? withoutNames(resolution.environment, yield* explicitInstanceNames(run))
-        : {};
+      const excluded = supported ? yield* explicitInstanceNames(run) : new Set<string>();
+      // Copilot bills the account from its process environment, not just its saved login.
+      if (adapter.driver === "githubCopilot") {
+        for (const name of Object.keys(resolution.environment)) {
+          if (/^(?:COPILOT_|GH_TOKEN$|GITHUB_TOKEN$)/iu.test(name)) excluded.add(name);
+        }
+      }
+      const environment = supported ? withoutNames(resolution.environment, excluded) : {};
       const fingerprint = workspaceEnvironmentFingerprint(environment);
       const sessionKey = `${input.providerSessionId}\u0000${run.threadId}`;
       const live = yield* providerSessions.get(input.providerSessionId);

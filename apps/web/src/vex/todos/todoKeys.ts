@@ -1,4 +1,4 @@
-import type { Todo } from "@t3tools/contracts";
+import type { Todo } from "@t3tools/contracts/todo";
 import type { KeyboardEvent } from "react";
 
 import { moveTodo } from "./TodoCards";

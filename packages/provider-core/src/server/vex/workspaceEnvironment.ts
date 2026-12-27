@@ -26,7 +26,7 @@ export function applyWorkspaceEnvironment(
 
 /** Where provider adapters read a turn's workspace diff from. */
 interface WithWorkspaceDiff {
-  readonly environment?: WorkspaceEnvironmentDiff | undefined;
+  readonly direnv?: WorkspaceEnvironmentDiff | undefined;
 }
 
 /**
@@ -45,7 +45,7 @@ export function withWorkspaceEnvironment(
   environment: NodeJS.ProcessEnv | undefined,
   runtimePolicy: WithWorkspaceDiff | undefined,
 ): NodeJS.ProcessEnv | undefined {
-  const diff = runtimePolicy?.environment;
+  const diff = runtimePolicy?.direnv;
   if (diff === undefined || Object.keys(diff).length === 0) return environment;
   return applyWorkspaceEnvironment(environment ?? process.env, diff);
 }
@@ -71,7 +71,7 @@ export function withWorkspaceEnvironmentSpawn<
 export function codexWorkspaceEnvironmentConfig(
   runtimePolicy: WithWorkspaceDiff | undefined,
 ): Readonly<Record<string, string>> {
-  const entries = Object.entries(runtimePolicy?.environment ?? {}).flatMap(([name, value]) =>
+  const entries = Object.entries(runtimePolicy?.direnv ?? {}).flatMap(([name, value]) =>
     value !== null && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
       ? [[`shell_environment_policy.set.${name}`, value] as const]
       : [],

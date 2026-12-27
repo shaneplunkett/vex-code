@@ -1,4 +1,4 @@
-import { TodoId } from "@t3tools/contracts";
+import { TodoId } from "@t3tools/contracts/todo";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

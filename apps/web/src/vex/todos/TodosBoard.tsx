@@ -7,7 +7,7 @@ import {
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { Todo, TodoSpace } from "@t3tools/contracts";
+import type { Todo, TodoSpace } from "@t3tools/contracts/todo";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";

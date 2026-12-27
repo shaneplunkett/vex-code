@@ -1,11 +1,11 @@
 import * as NodeZlib from "node:zlib";
 
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  WS_METHODS,
   type WorkspaceEnvironmentInput,
   WorkspaceEnvironmentRequestError,
   type WorkspaceEnvironmentStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workspaceEnvironment";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveCommandPath } from "@t3tools/shared/shell";

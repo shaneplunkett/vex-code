@@ -18,7 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Todo } from "@t3tools/contracts";
+import type { Todo } from "@t3tools/contracts/todo";
 import { useGT } from "gt-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";

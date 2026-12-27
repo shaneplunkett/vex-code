@@ -1,15 +1,15 @@
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   Todo,
   TodoId,
   TodoRequestError,
-  WS_METHODS,
   type TodoActivity,
   type TodoActor,
   type TodoListInput,
   type TodoListResult,
   type TodoSaveInput,
   type TodoState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/todo";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -1,8 +1,8 @@
 // Read-only Google Calendar for the Todos page. The scope is fixed to calendar.readonly, so
 // nothing here can write to Google. The client and grant live in the server secret store and
 // never reach a client, a log or an error message.
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  WS_METHODS,
   TodoCalendarRequestError,
   type TodoCalendarCompleteInput,
   type TodoCalendarConnectInput,
@@ -14,7 +14,7 @@ import {
   type TodoCalendarStatus,
   type TodoCalendarStatusInput,
   type TodoCalendarSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/todo";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -22,7 +22,9 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

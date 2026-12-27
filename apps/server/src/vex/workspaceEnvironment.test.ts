@@ -306,7 +306,7 @@ describe("workspace environment helpers", () => {
   it("turns the diff into Codex shell environment overrides", () => {
     expect(
       codexWorkspaceEnvironmentConfig({
-        environment: { PATH: "/flake/bin", OLD: null, "BAD NAME": "x" },
+        direnv: { PATH: "/flake/bin", OLD: null, "BAD NAME": "x" },
       }),
     ).toEqual({ "shell_environment_policy.set.PATH": "/flake/bin" });
   });

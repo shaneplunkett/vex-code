@@ -4,7 +4,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as String from "effect/String";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import {
   findDroppedVexSeams,
@@ -97,8 +98,8 @@ it.layer(NodeServices.layer)("sync-upstream", (it) => {
       yield* git(upstreamWork, ["commit", "-m", "base"]);
       yield* git(upstreamWork, ["update-ref", "refs/tags/v0.0.29-nightly.20260719.851", "HEAD"]);
 
-      yield* git(root, ["init", "--bare", upstreamBare]);
-      yield* git(root, ["init", "--bare", originBare]);
+      yield* git(root, ["init", "--bare", "--initial-branch=main", upstreamBare]);
+      yield* git(root, ["init", "--bare", "--initial-branch=main", originBare]);
       yield* git(upstreamWork, ["remote", "add", "upstream", upstreamBare]);
       yield* git(upstreamWork, ["remote", "add", "origin", originBare]);
       yield* git(upstreamWork, ["push", "upstream", "main", "--tags"]);
@@ -153,8 +154,8 @@ it.layer(NodeServices.layer)("sync-upstream", (it) => {
       yield* git(upstreamWork, ["add", "shared.txt"]);
       yield* git(upstreamWork, ["commit", "-m", "base"]);
 
-      yield* git(root, ["init", "--bare", upstreamBare]);
-      yield* git(root, ["init", "--bare", originBare]);
+      yield* git(root, ["init", "--bare", "--initial-branch=main", upstreamBare]);
+      yield* git(root, ["init", "--bare", "--initial-branch=main", originBare]);
       yield* git(upstreamWork, ["remote", "add", "upstream", upstreamBare]);
       yield* git(upstreamWork, ["remote", "add", "origin", originBare]);
       yield* git(upstreamWork, ["push", "upstream", "main"]);

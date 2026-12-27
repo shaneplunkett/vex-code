@@ -16,7 +16,7 @@ const SEAMS: ReadonlyArray<{
 }> = [
   {
     file: "packages/provider-core/src/server/ProviderAdapter.ts",
-    expects: ["environment: Schema.optional("],
+    expects: ["direnv: Schema.optional("],
     why: "runtime policy carries the .envrc diff",
   },
   {
@@ -41,13 +41,18 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "packages/provider-acp/src/server/adapter.ts",
-    expects: ["workspaceEnvironment: input.runtimePolicy.environment"],
+    expects: ["workspaceEnvironment: input.runtimePolicy.direnv"],
     why: "ACP flavors (Grok, Kiro, Antigravity, registry) receive the diff",
   },
   {
     file: "packages/provider-acp/src/server/AcpSessionRuntime.ts",
     expects: ["withWorkspaceEnvironmentSpawn("],
     why: "ACP spawn applies the diff",
+  },
+  {
+    file: "packages/provider-copilot/src/server/adapter.ts",
+    expects: ["withWorkspaceEnvironment("],
+    why: "Copilot SDK launch env",
   },
   {
     file: "packages/provider-pi/src/server/adapter.ts",

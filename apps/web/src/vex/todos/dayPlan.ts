@@ -1,4 +1,4 @@
-import type { Todo, TodoCalendarEvent } from "@t3tools/contracts";
+import type { Todo, TodoCalendarEvent } from "@t3tools/contracts/todo";
 
 export interface Gap {
   readonly start: number;
