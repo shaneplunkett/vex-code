@@ -104,6 +104,7 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
+import * as AgentSourceControlEnvironment from "./sourceControl/AgentSourceControlEnvironment.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
@@ -610,6 +611,13 @@ const layerTerminal = TerminalManager.layer(
   Layer.provide(layerPtyAdapter),
   Layer.provide(layerPortScanner),
   Layer.provide(layerNativeTelemetry),
+  Layer.provide(
+    AgentSourceControlEnvironment.layer.pipe(
+      Layer.provide(
+        Layer.merge(layerRepositoryIdentityResolver, layerSourceControlProviderRegistry),
+      ),
+    ),
+  ),
 );
 
 const layerPreview = Layer.empty.pipe(

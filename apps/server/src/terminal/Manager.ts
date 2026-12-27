@@ -96,6 +96,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as WindowsProcessTable from "../process/windowsProcessTable.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import * as WorkspaceEnvironment from "../vex/workspaceEnvironment.ts";
@@ -2261,9 +2262,8 @@ interface TerminalManagerOptions {
     ProviderInstanceTerminalEnvironment,
     TerminalProviderInstanceNotFoundError | TerminalProviderEnvironmentError
   >;
-  /** The `.envrc` diff for a terminal's directory. */
   resolveWorkspaceEnvironment?: (
-    cwd: string,
+    session: Pick<TerminalSessionState, "cwd" | "runtimeEnv" | "runtimeUnsetEnv">,
   ) => Effect.Effect<WorkspaceEnvironment.WorkspaceEnvironmentDiff>;
 }
 
@@ -2365,6 +2365,7 @@ export const make = Effect.fn("TerminalManager.make")(function* (
   const nativeTelemetry = yield* NativeTelemetryClient.NativeTelemetryClient;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const workspaceEnvironment = yield* WorkspaceEnvironment.WorkspaceEnvironment;
+  const account = yield* AgentSourceControlEnvironment.AgentSourceControlEnvironment;
   const path = yield* Path.Path;
   const resolveProviderInstanceEnvironment = Effect.fn(
     "terminal.resolveProviderInstanceEnvironment",
@@ -2398,8 +2399,8 @@ export const make = Effect.fn("TerminalManager.make")(function* (
     registerTerminalProcesses: portDiscovery.registerTerminalProcesses,
     unregisterTerminal: portDiscovery.unregisterTerminal,
     resolveProviderInstanceEnvironment,
-    resolveWorkspaceEnvironment: (cwd) =>
-      workspaceEnvironment.resolve(cwd).pipe(Effect.map((resolution) => resolution.environment)),
+    resolveWorkspaceEnvironment: (session) =>
+      WorkspaceEnvironment.resolveTerminalEnvironment(workspaceEnvironment, account, session),
   });
 });
 
@@ -3764,7 +3765,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
             const workspaceDiff =
               options.resolveWorkspaceEnvironment === undefined
                 ? undefined
-                : yield* options.resolveWorkspaceEnvironment(session.cwd);
+                : yield* options.resolveWorkspaceEnvironment(session);
             const terminalEnv = createTerminalSpawnEnv(
               WorkspaceEnvironment.applyWorkspaceEnvironment(baseEnv, workspaceDiff),
               session.runtimeEnv,

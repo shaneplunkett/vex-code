@@ -5,14 +5,17 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Clock from "effect/Clock";
 
 import type * as ProcessRunner from "../processRunner.ts";
+import type { AgentSourceControlEnvironment } from "../sourceControl/AgentSourceControlEnvironment.ts";
 import {
   applyWorkspaceEnvironment,
   codexWorkspaceEnvironmentConfig,
   makeWithOptions,
+  resolveTerminalEnvironment,
   withWorkspaceEnvironmentSpawn,
 } from "./workspaceEnvironment.ts";
 
@@ -173,6 +176,32 @@ describe("WorkspaceEnvironment", () => {
         expect(resolution.environment).not.toHaveProperty("HOME");
         expect(resolution.environment).not.toHaveProperty("CODEX_HOME");
         expect(resolution.environment).not.toHaveProperty("T3CODE_HOME");
+      }).pipe(Effect.scoped),
+    );
+
+    it.effect("uses the current terminal login without caching credentials with direnv", () =>
+      Effect.gen(function* () {
+        const { project, envrcPath, fake, exportWith, make, exportCalls } = yield* setup;
+        fake.allowed.add(envrcPath);
+        yield* exportWith({ GH_TOKEN: null, PATH: "/flake/bin", OLD: null });
+        const workspace = yield* make();
+        const session = { cwd: project, runtimeEnv: null, runtimeUnsetEnv: [] };
+        const account: AgentSourceControlEnvironment["Service"] = {
+          forCheckout: (cwd) =>
+            Effect.succeed(cwd === project ? { GH_TOKEN: Redacted.make("work-token") } : {}),
+        };
+        expect(yield* resolveTerminalEnvironment(workspace, account, session)).toMatchObject({
+          GH_TOKEN: "work-token",
+          PATH: "/flake/bin",
+          OLD: null,
+        });
+        const explicit = yield* resolveTerminalEnvironment(workspace, account, {
+          ...session,
+          runtimeEnv: { GITHUB_TOKEN: "personal-token" },
+        });
+        expect(explicit.GH_TOKEN).toBeNull();
+        expect((yield* workspace.resolve(project)).environment.GH_TOKEN).toBeNull();
+        expect(exportCalls()).toBe(1);
       }).pipe(Effect.scoped),
     );
 

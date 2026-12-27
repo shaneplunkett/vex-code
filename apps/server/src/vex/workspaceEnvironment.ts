@@ -6,6 +6,7 @@ import {
   WorkspaceEnvironmentRequestError,
   type WorkspaceEnvironmentStatus,
 } from "@t3tools/contracts/workspaceEnvironment";
+import { runtimePolicyEnvironment } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveCommandPath } from "@t3tools/shared/shell";
@@ -19,6 +20,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ProcessRunner from "../processRunner.ts";
+import type { AgentSourceControlEnvironment } from "../sourceControl/AgentSourceControlEnvironment.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 
 import type { WorkspaceEnvironmentDiff } from "@t3tools/provider-core/server/vex/workspaceEnvironment";
@@ -134,6 +136,30 @@ export class WorkspaceEnvironment extends Context.Service<
   WorkspaceEnvironment,
   WorkspaceEnvironmentShape
 >()("t3/vex/workspaceEnvironment") {}
+
+export const resolveTerminalEnvironment = Effect.fnUntraced(function* (
+  workspace: WorkspaceEnvironmentShape,
+  account: AgentSourceControlEnvironment["Service"],
+  {
+    cwd,
+    runtimeEnv,
+    runtimeUnsetEnv,
+  }: {
+    readonly cwd: string;
+    readonly runtimeEnv: NodeJS.ProcessEnv | null;
+    readonly runtimeUnsetEnv: ReadonlyArray<string>;
+  },
+) {
+  // As on agent turns, an explicit login wins over the repository, which wins over direnv.
+  const explicit = ["GH_TOKEN", "GITHUB_TOKEN"].some(
+    (name) => runtimeEnv?.[name] !== undefined || runtimeUnsetEnv.includes(name),
+  );
+  const [resolution, environment] = yield* Effect.all(
+    [workspace.resolve(cwd), explicit ? Effect.succeed({}) : account.forCheckout(cwd)],
+    { concurrency: 2 },
+  );
+  return { ...resolution.environment, ...runtimePolicyEnvironment({ environment }) };
+});
 
 export interface WorkspaceEnvironmentOptions {
   /** Null when direnv is not installed on the server's PATH. */

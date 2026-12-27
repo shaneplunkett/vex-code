@@ -71,8 +71,20 @@ const SEAMS: ReadonlyArray<{
   },
   {
     file: "apps/server/src/terminal/Manager.ts",
-    expects: ["resolveWorkspaceEnvironment(session.cwd)", "WorkspaceEnvironment.layer"],
-    why: "terminals and setup scripts",
+    expects: [
+      "resolveWorkspaceEnvironment(session)",
+      "WorkspaceEnvironment.layer",
+      "WorkspaceEnvironment.resolveTerminalEnvironment(",
+    ],
+    why: "terminals and setup scripts receive direnv and the repository account",
+  },
+  {
+    file: "apps/server/src/server.ts",
+    expects: [
+      "AgentSourceControlEnvironment.layer.pipe(",
+      "Layer.merge(layerRepositoryIdentityResolver, layerSourceControlProviderRegistry)",
+    ],
+    why: "terminals use the same checkout account resolver as agent turns",
   },
   {
     file: "apps/server/src/vcs/GitVcsDriver.ts",
