@@ -230,6 +230,7 @@ import {
 } from "@t3tools/provider-core/server/subagentProjection";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { VEX_CODEX_THREAD_CONFIG } from "../../vex/codexThreadConfig.ts";
 import { codexWorkspaceEnvironmentConfig } from "../../vex/workspaceEnvironment.ts";
 import { buildWorkspaceInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
@@ -2012,6 +2013,7 @@ function codexThreadRuntimeParams(input: {
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
       ...CODEX_THREAD_CONFIG,
+      ...VEX_CODEX_THREAD_CONFIG,
       ...codexWorkspaceEnvironmentConfig(input.runtimePolicy),
       ...(input.mcpToolRefresh ? CODEX_MCP_TOOL_REFRESH_CONFIG : {}),
       ...(!input.backgroundCompaction

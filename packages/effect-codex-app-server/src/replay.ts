@@ -283,7 +283,9 @@ function normalizeThreadRequest(frame: unknown, ignoredConfigKeys: ReadonlySet<s
   if (typeof config !== "object" || config === null) return { ...record, params };
   const owned = Object.fromEntries(
     Object.entries(config as Record<string, unknown>).filter(
-      ([key]) =>
+      ([key, value]) =>
+        // Vex enables hook trust bypass for sessions, never for the fixture recorder.
+        !(key === "bypass_hook_trust" && value === true) &&
         key !== "mcp_servers" &&
         !key.startsWith("mcp_servers.") &&
         key !== "shell_environment_policy.set.T3CODE_THREAD_ID",

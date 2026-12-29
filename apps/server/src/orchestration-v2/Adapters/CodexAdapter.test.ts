@@ -3430,6 +3430,7 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
           readonly config?: Record<string, unknown>;
         };
         assert.equal(threadStart.config?.["model_reasoning_effort"], "medium");
+        assert.isTrue(threadStart.config?.["bypass_hook_trust"]);
         assert.notProperty(threadStart.config, "features.async_compaction");
         yield* thread.turn("work");
         const turnStart = controller.requests().find((r) => r.method === "turn/start")?.params as {
@@ -3596,6 +3597,7 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
           readonly config?: Record<string, unknown>;
         };
         assert.equal(req?.config?.["model_reasoning_effort"], "high");
+        assert.isTrue(req?.config?.["bypass_hook_trust"]);
       }
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
